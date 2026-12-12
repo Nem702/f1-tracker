@@ -12,9 +12,7 @@ interface Props {
   recap: PreviousRaceRecapData | null;
   recapLoading: boolean;
   /** The full per-driver Jolpica tables (race classification, qualifying,
-   *  sprint) for the currently selected race — #telemetry's race picker
-   *  controls which race this is; it defaults to the most recent one, matching
-   *  this section's "last race" framing. */
+   *  sprint) for the most recent race. */
   result: OfficialResultData | null;
   resultLoading: boolean;
   resultError: string | null;
@@ -68,11 +66,11 @@ export function LastRace({
   return (
     <>
       <SectionHeading
-        index={3}
+        index={2}
         eyebrow="Last race"
         title={recap?.race_name ?? "Most recent race"}
         description="Podium at a glance, then the full classification — qualifying and sprint included."
-        meta={<p className="section-meta">{raceLabel}</p>}
+        meta={raceLabel ? <p className="section-meta">{raceLabel}</p> : undefined}
         aside={recap ? <PodiumAside recap={recap} /> : undefined}
       />
 

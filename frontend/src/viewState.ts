@@ -6,10 +6,10 @@
 // flags that).
 export const SECTIONS = [
   "hero",
-  "next-race",
   "last-race",
   "season-standings",
-  "telemetry",
+  "next-race",
+  "compare",
   "about",
 ] as const;
 export type SectionId = (typeof SECTIONS)[number];
@@ -19,7 +19,11 @@ export type SectionId = (typeof SECTIONS)[number];
  *  external link, etc). Used once on mount to decide whether to jump to a
  *  mid-page section instead of the top — NOT kept in sync on every scroll
  *  tick, that's useScrollSpy's job. */
+/** Old section ids that shared links may still carry. */
+const RENAMED: Record<string, SectionId> = { telemetry: "compare" };
+
 export function normalizeHash(hash: string): SectionId {
-  const clean = hash.replace(/^#/, "");
+  const raw = hash.replace(/^#/, "");
+  const clean = RENAMED[raw] ?? raw;
   return (SECTIONS as readonly string[]).includes(clean) ? (clean as SectionId) : "hero";
 }

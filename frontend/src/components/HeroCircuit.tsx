@@ -158,7 +158,9 @@ function GearIcon() {
   );
 }
 
-/** Halo + mid + core, moved as one group. The PIT label is a sibling inside
+/** Halo + mid + core, moved as one group, with the driver's code beside it
+ *  (above the first car, below the second, so two close cars don't stack
+ *  their labels). The PIT label is a sibling inside
  *  the same group so it inherits the light's own translate for free — its own
  *  x/y are a small fixed offset from that origin, set in viewBox units by the
  *  geometry effect (Fix 4). It starts hidden; the frame loop is authoritative
@@ -166,9 +168,11 @@ function GearIcon() {
 function Light({
   innerRef,
   labelRef,
+  code,
 }: {
   innerRef: React.RefObject<SVGGElement | null>;
   labelRef: React.RefObject<SVGTextElement | null>;
+  code: string;
 }) {
   return (
     <g ref={innerRef} className="hero-circuit__light">
@@ -177,6 +181,9 @@ function Light({
       <circle className="hero-circuit__light-core" />
       <text ref={labelRef} className="hero-circuit__pit-label" aria-hidden="true">
         PIT
+      </text>
+      <text className="hero-circuit__code" aria-hidden="true">
+        {code}
       </text>
     </g>
   );
@@ -318,10 +325,11 @@ export function HeroCircuit({ race, laps, pit, raceControl, pair }: Props) {
     }
     for (const light of [lightARef.current, lightBRef.current]) {
       if (!light) continue;
-      const [halo, mid, core, label] = Array.from(light.children) as [
+      const [halo, mid, core, label, code] = Array.from(light.children) as [
         SVGCircleElement,
         SVGCircleElement,
         SVGCircleElement,
+        SVGTextElement,
         SVGTextElement,
       ];
       halo?.setAttribute("r", String(px(11)));
@@ -333,6 +341,12 @@ export function HeroCircuit({ race, laps, pit, raceControl, pair }: Props) {
       label?.setAttribute("x", String(px(13)));
       label?.setAttribute("y", String(px(-10)));
       label?.setAttribute("font-size", String(px(8.5)));
+      // Driver code: centred on the light, above the first car and below
+      // the second, again a constant screen size.
+      const below = light === lightBRef.current;
+      code?.setAttribute("x", "0");
+      code?.setAttribute("y", String(px(below ? 24 : -15)));
+      code?.setAttribute("font-size", String(px(11)));
     }
 
     // Repaint now that the geometry exists. Load-bearing for the REDUCED
@@ -701,8 +715,8 @@ export function HeroCircuit({ race, laps, pit, raceControl, pair }: Props) {
           <line ref={sfRef} className="hero-circuit__sf" />
           <path ref={arcChaseRef} className="hero-circuit__arc hero-circuit__arc--chase" d={circuit.path} />
           <path ref={arcLeadRef} className="hero-circuit__arc hero-circuit__arc--lead" d={circuit.path} />
-          <Light innerRef={lightARef} labelRef={pitLabelARef} />
-          <Light innerRef={lightBRef} labelRef={pitLabelBRef} />
+          <Light innerRef={lightARef} labelRef={pitLabelARef} code={driverA?.acronym ?? ""} />
+          <Light innerRef={lightBRef} labelRef={pitLabelBRef} code={driverB?.acronym ?? ""} />
         </svg>
       </div>
 

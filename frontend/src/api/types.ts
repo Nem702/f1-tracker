@@ -106,9 +106,9 @@ export interface NextRaceResponse {
 }
 
 /** GET /api/race-weekend — Jolpica-backed (Ergast schema), cached ~6h
- *  server-side. `race_weekend` is null when neither this year's nor next
- *  year's schedule has an upcoming race (should be rare — mainly a brief
- *  window right at a season rollover before the new calendar is published). */
+ *  server-side. `race_weekend` is only null when Jolpica failed with nothing
+ *  cached; in the off-season it is still there, with `next_race` null until
+ *  the next calendar is published. */
 export interface WeekendSession {
   name: string; // "Practice 1" | "Practice 2" | "Practice 3" | "Sprint Qualifying" | "Sprint" | "Qualifying" | "Race"
   date_start: string; // ISO 8601 with UTC offset
@@ -227,7 +227,8 @@ export interface PreviousRaceRecap {
   sprint_top3: RaceResultRow[] | null;
 }
 
-export interface RaceWeekend {
+/** The upcoming Grand Prix on the calendar. */
+export interface UpcomingRace {
   season: number;
   round: number;
   total_rounds: number;
@@ -236,7 +237,19 @@ export interface RaceWeekend {
   circuit: CircuitInfo;
   sessions: WeekendSession[];
   last_year_winner: LastYearWinner | null;
+}
+
+export interface RaceWeekend {
+  /** Null in the off-season, until the next calendar is published. */
+  next_race: UpcomingRace | null;
   previous_race: PreviousRaceRecap | null;
+  /** The season the standings below belong to (last season's until the
+   *  new one's first race has run). */
+  standings_season: number | null;
+  /** True when the standings season has no races left: its leader is the
+   *  champion. */
+  season_complete: boolean;
+  /** Top 5 only. */
   driver_standings: DriverStandingRow[];
   constructor_standings: ConstructorStandingRow[];
 }

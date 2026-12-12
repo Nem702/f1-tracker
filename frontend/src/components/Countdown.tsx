@@ -1,8 +1,7 @@
-import { useEffect, useRef, useState } from "react";
+import { useEffect } from "react";
 import type { CSSProperties } from "react";
 import { motion } from "framer-motion";
-import { api } from "../api/client";
-import { useApi } from "../hooks/useApi";
+import type { NextSession } from "../api/types";
 import { useCountdown } from "../hooks/useCountdown";
 import { useMode, useTint } from "../hooks/useTheme";
 import { cssVars, getTheme } from "../theme";
@@ -34,17 +33,19 @@ function fmtLocalStart(iso: string): string {
   });
 }
 
-/** #next-race's frosted-glass card: the live next-race countdown. Renders
+interface Props {
+  /** From useNextSession(); null renders nothing. */
+  session: NextSession | null;
+  /** Called once the countdown reaches zero, so the caller can refetch. */
+  onReached: () => void;
+}
+
+/** #next-race's frosted-glass card: the live next-session countdown. Renders
  *  nothing when OpenF1 has no upcoming session (or the endpoint has never
  *  had anything to cache) — the card simply doesn't exist rather than
- *  showing an empty/error state. Below the fold now, so it reveals on
- *  scroll-in (whileInView) like every other section card rather than on a
- *  mount-time cascade clock it would finish before ever being seen. */
-export function Countdown() {
-  // `fetchEpoch` doubles as the refetch trigger: bumping it changes useApi's
-  // key, which re-runs the fetch, following the app's existing
-  // keyless-endpoint pattern (see App.tsx's races/drivers calls).
-  const [fetchEpoch, setFetchEpoch] = useState(0);
+ *  showing an empty/error state. Below the fold, so it reveals on scroll-in
+ *  (whileInView) like every other section card. */
+export function Countdown({ session, onReached }: Props) {
   // Dark emphasis card: this surface wears the DARK theme's tokens in both
   // modes (in light mode it's the page's one dark anchor — the reference
   // design's "dark inset emphasis card" trick). Re-deriving from the live
@@ -74,17 +75,11 @@ export function Countdown() {
     "--glow-blur-pct": active.glowBlurPct, // outer bloom spills onto the page
     "--countdown-edge-pct": active.countdownEdgePct, // edge weight vs the page
   } as CSSProperties;
-  const nextRace = useApi((_k) => api.nextRace(), fetchEpoch);
-  const session = nextRace.data?.next_session ?? null;
   const countdown = useCountdown(session?.date_start ?? null);
 
-  const refetchedForTarget = useRef<string | null>(null);
   useEffect(() => {
-    if (!session || !countdown?.reached) return;
-    if (refetchedForTarget.current === session.date_start) return;
-    refetchedForTarget.current = session.date_start;
-    setFetchEpoch((e) => e + 1);
-  }, [session, countdown?.reached]);
+    if (countdown?.reached) onReached();
+  }, [countdown?.reached, onReached]);
 
   if (!session) return null;
 

@@ -9,6 +9,7 @@ import { RaceSelector } from "./RaceSelector";
 import { TeamSwitcher } from "./TeamSwitcher";
 import { StatTiles } from "./StatTiles";
 import { Reveal } from "./Reveal";
+import { HeroCircuit } from "./HeroCircuit";
 
 // Recharts is only ever needed for this one section — lazy-loading keeps it
 // out of the initial bundle for everyone who never scrolls this far.
@@ -46,14 +47,12 @@ interface Props {
   deltaRows: PairDelta[];
 }
 
-/** #telemetry section body: the deep dive. A race picker (the pair itself
- *  is picked once, up in #hero, and carries through unchanged), the
- *  StatTiles header summary, then every continuous OpenF1 telemetry chart —
- *  laps, delta, tires, pit stops, track position, weather, race control.
- *  Kept last since it's the most demanding data type and least
- *  "at a glance," and it's the one section where OpenF1's own gaps (Sakhir/
- *  Jeddah shipped a roster with zero telemetry) are visible and explained
- *  rather than silently empty. */
+/** #compare section body: pick a race and two drivers (a team's pair or any
+ *  head-to-head), watch the race replay, then the StatTiles summary and every
+ *  OpenF1 telemetry chart — laps, delta, tires, pit stops, track position,
+ *  weather, race control. It's the one section where OpenF1's own gaps
+ *  (Sakhir/Jeddah shipped a roster with zero telemetry) are visible and
+ *  explained rather than silently empty. */
 export function Telemetry({
   races,
   selected,
@@ -108,9 +107,9 @@ export function Telemetry({
     <>
       <SectionHeading
         index={5}
-        eyebrow="Telemetry"
-        title="Pick a race. See how it unfolded."
-        description="Second-by-second telemetry for one race weekend: pace, tires, pit stops, running order, weather, and race control."
+        eyebrow="Compare drivers"
+        title="Pick a race and two drivers."
+        description="Choose a team to compare its two drivers, or pick Head-to-Head for any two. Everything below is real timing data from that race: pace, tires, pit stops, running order, weather and race control."
         aside={
           snap && (
             <div
@@ -143,8 +142,6 @@ export function Telemetry({
         {racesError && <span className="filters__note">{racesError}</span>}
       </div>
 
-      {/* Same pair switcher as the hero, wired to the same setPair — change the
-          team or compose a head-to-head pair without scrolling back up. */}
       {rosters.length > 0 && pair && (
         <div className="telemetry__pair-switcher">
           <TeamSwitcher
@@ -154,6 +151,29 @@ export function Telemetry({
             onSelectTeam={onSelectTeam}
           />
         </div>
+      )}
+
+      {/* Race replay: renders nothing for a circuit without an outline. */}
+      {race && (
+        <Reveal>
+          <div className="replay glass">
+            <HeroCircuit
+              race={race}
+              laps={laps.data ?? []}
+              pit={pit.data ?? []}
+              raceControl={raceControl.data ?? []}
+              pair={pair}
+            />
+            {pair && !emptyRace && (
+              <p className="replay__caption">
+                <strong>Race replay.</strong> The two dots are {pair[0].acronym} and{" "}
+                {pair[1].acronym}, moving at their real lap-by-lap pace through
+                the stretch of this race with the most pit stops, one loop per
+                race lap. The coloured arc between them is the time gap.
+              </p>
+            )}
+          </div>
+        </Reveal>
       )}
 
       <StatTiles summary={snap?.summary ?? null} loading={summaryStale} />

@@ -24,7 +24,7 @@ function withGap<T extends { points: number }>(rows: T[]): (T & { gap: string | 
  *  (the old top-5 preview embedded in Race Weekend is gone; #next-race can
  *  deep-link here instead of duplicating it). Self-contained (owns its own
  *  fetch), same shape as About.tsx. Reuses ChartCard + DataTable exactly as
- *  #telemetry's table-only panels do; the drivers table opts into the same
+ *  #compare's table-only panels do; the drivers table opts into the same
  *  row-limit control the last-race tables use (22 rows is a full grid —
  *  "Showing 10 of 22" keeps the section scannable while saying, explicitly,
  *  that nothing is hidden for good). Tracked teams wear their swatch dot;
@@ -84,8 +84,8 @@ export function Standings() {
   return (
     <>
       <SectionHeading
-        index={4}
-        eyebrow="Season"
+        index={3}
+        eyebrow="Standings"
         title={data ? `${data.season} Championship` : "Championship standings"}
         description="Running totals, updated after every completed weekend."
         aside={

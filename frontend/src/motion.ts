@@ -220,10 +220,6 @@ export const drawerBackdrop: Variants = {
 export const digitRollEnter: Transition = { duration: duration.fast, ease: EASE };
 export const digitRollExit: Transition = { duration: duration.fast, ease: EASE_EXIT };
 
-/** RotatingWord.tsx's cycle interval — how long each word holds before the
- *  next one rolls in. */
-export const WORD_ROTATE_MS = 2400;
-
 /* ---------------------------------------------------------------------------
  * Chart draw-in guidance for Recharts (teammate "components"). Spread onto
  * <Line>/<Bar>/<Area> etc. for the first-reveal draw-in only — flip

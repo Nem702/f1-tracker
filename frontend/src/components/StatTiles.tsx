@@ -106,7 +106,7 @@ function StatTile({ icon, label, value, delay, inView }: TileProps) {
   );
 }
 
-/** Reference-style stat tile row for #telemetry: four per-race summary
+/** Reference-style stat tile row for #compare: four per-race summary
  *  numbers, all read off the snapshotted RaceSummary (the insight sentence
  *  in the section header reads the same object). Every value falls back to
  *  an em dash rather than a misleading 0 when the race has nothing to
@@ -125,7 +125,7 @@ export function StatTiles({ summary, loading }: Props) {
     </span>
   );
 
-  // This block sits below the fold — #telemetry's summary, not Overview's
+  // This block sits below the fold — #compare's summary, not Overview's
   // page-load cascade — so it reveals once on scroll-in instead of racing a
   // mount-relative clock. One IntersectionObserver for the whole row (not
   // one per tile): `inView` both drives every child's `animate` state and

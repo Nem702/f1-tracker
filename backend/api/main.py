@@ -344,7 +344,13 @@ def _load_race_weekend_cache():
     except Exception:
         logger.exception("race-weekend cache file unreadable - ignoring it")
         return
-    if isinstance(payload, dict) and "race_weekend" in payload:
+    # Only the current shape (next_race nested, always a dict) is usable —
+    # a file written by an older build would crash the frontend.
+    if (
+        isinstance(payload, dict)
+        and isinstance(payload.get("race_weekend"), dict)
+        and "next_race" in payload["race_weekend"]
+    ):
         _race_weekend_cache["payload"] = payload
 
 
@@ -363,7 +369,10 @@ def _apply_circuit_facts_row(result):
     Any DB failure keeps the JSON facts get_race_weekend() already set: an
     unreachable or not-yet-migrated table must never cost the card its facts,
     let alone turn this endpoint into a 5xx."""
-    circuit_id = result["circuit"]["circuit_id"]
+    next_race = result.get("next_race")
+    if not next_race:
+        return
+    circuit_id = next_race["circuit"]["circuit_id"]
     try:
         conn = get_readonly_connection()
         try:
@@ -374,14 +383,14 @@ def _apply_circuit_facts_row(result):
         logger.exception("GET /api/race-weekend - circuit_facts lookup failed, keeping the JSON facts")
         return
     if rows:
-        result["circuit"]["facts"] = circuit_facts.row_to_facts(rows[0])
+        next_race["circuit"]["facts"] = circuit_facts.row_to_facts(rows[0])
 
 
 @app.get("/api/race-weekend")
 def race_weekend():
-    """Jolpica-backed aggregate for the race-weekend page: round/circuit,
-    weekend session times, last year's winner at that circuit, and top-5
-    driver/constructor standings. Cached for _RACE_WEEKEND_TTL_SECONDS with
+    """Jolpica-backed aggregate for the home page: the next race (round,
+    circuit, session times, last year's winner — null in the off-season),
+    the last race's podium, and top-5 driver/constructor standings. Cached for _RACE_WEEKEND_TTL_SECONDS with
     the same disk-persisted stale-fallback pattern as /api/next-race, so a
     Jolpica hiccup never 5xx's — see that endpoint's docstring above."""
     now = time.monotonic()
@@ -402,8 +411,7 @@ def race_weekend():
         logger.warning("GET /api/race-weekend - no usable cache, returning null")
         return {"race_weekend": None, "fetched_at": _utc_now_iso()}
 
-    if result is not None:
-        _apply_circuit_facts_row(result)
+    _apply_circuit_facts_row(result)
     payload = {"race_weekend": result, "fetched_at": _utc_now_iso()}
     _race_weekend_cache["payload"] = payload
     _race_weekend_cache["fetched_at"] = now
@@ -741,7 +749,8 @@ def _patch_race_weekend_cache(circuit_id, facts):
     forces a full Jolpica refetch, and if Jolpica is down the card goes blank
     instead of serving the stale copy."""
     payload = _race_weekend_cache["payload"]
-    circuit = ((payload or {}).get("race_weekend") or {}).get("circuit") or {}
+    next_race = ((payload or {}).get("race_weekend") or {}).get("next_race") or {}
+    circuit = next_race.get("circuit") or {}
     if circuit.get("circuit_id") == circuit_id:
         circuit["facts"] = facts
         _save_race_weekend_cache(payload)

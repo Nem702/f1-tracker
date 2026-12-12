@@ -92,7 +92,7 @@ def put(api, circuit_id, body, token=None):
 
 
 def weekend(circuit_id):
-    return {"round": 16, "circuit": {"circuit_id": circuit_id, "name": "x", "facts": JSON_FACTS[circuit_id]}}
+    return {"next_race": {"round": 16, "circuit": {"circuit_id": circuit_id, "name": "x", "facts": JSON_FACTS[circuit_id]}}}
 
 
 # --- the model ---------------------------------------------------------------
@@ -216,10 +216,10 @@ def test_save_updates_the_cached_payload_for_that_circuit(api, admin_conn, cache
 
     assert put(api, "monza", VALID).status_code == 200
 
-    assert main._race_weekend_cache["payload"]["race_weekend"]["circuit"]["facts"] == VALID
+    assert main._race_weekend_cache["payload"]["race_weekend"]["next_race"]["circuit"]["facts"] == VALID
     assert main._race_weekend_cache["fetched_at"] == 123.0  # updated, not cleared
     on_disk = json.loads(cache_file.read_text(encoding="utf-8"))
-    assert on_disk["race_weekend"]["circuit"]["facts"] == VALID
+    assert on_disk["race_weekend"]["next_race"]["circuit"]["facts"] == VALID
 
 
 def test_save_leaves_a_cache_for_another_circuit_alone(api, admin_conn, cache_file):
@@ -228,7 +228,7 @@ def test_save_leaves_a_cache_for_another_circuit_alone(api, admin_conn, cache_fi
 
     assert put(api, "monza", VALID).status_code == 200
 
-    assert main._race_weekend_cache["payload"]["race_weekend"]["circuit"]["facts"] == JSON_FACTS["spa"]
+    assert main._race_weekend_cache["payload"]["race_weekend"]["next_race"]["circuit"]["facts"] == JSON_FACTS["spa"]
     assert not cache_file.exists()
 
 
@@ -263,14 +263,14 @@ def test_read_path_prefers_the_db_row(fresh_weekend, monkeypatch):
     monkeypatch.setattr(main, "get_readonly_connection", lambda: conn)
     response = fresh_weekend.get("/api/race-weekend")
     assert response.status_code == 200
-    assert response.json()["race_weekend"]["circuit"]["facts"] == VALID
+    assert response.json()["race_weekend"]["next_race"]["circuit"]["facts"] == VALID
     assert conn.closed
 
 
 def test_read_path_omits_null_laps_like_the_json(fresh_weekend, monkeypatch):
     row = {**MONZA_ROW, "laps": None, "lap_record_time": None, "lap_record_driver": None, "lap_record_year": None}
     monkeypatch.setattr(main, "get_readonly_connection", lambda: RecordingConnection([row]))
-    facts = fresh_weekend.get("/api/race-weekend").json()["race_weekend"]["circuit"]["facts"]
+    facts = fresh_weekend.get("/api/race-weekend").json()["race_weekend"]["next_race"]["circuit"]["facts"]
     assert list(facts) == list(JSON_FACTS["madring"])  # same keys, same order as Madring's entry
     assert facts["lap_record"] is None
 
@@ -278,7 +278,7 @@ def test_read_path_omits_null_laps_like_the_json(fresh_weekend, monkeypatch):
 def test_read_path_keeps_the_json_without_a_row(fresh_weekend, monkeypatch):
     monkeypatch.setattr(main, "get_readonly_connection", lambda: RecordingConnection([]))
     response = fresh_weekend.get("/api/race-weekend")
-    assert response.json()["race_weekend"]["circuit"]["facts"] == JSON_FACTS["monza"]
+    assert response.json()["race_weekend"]["next_race"]["circuit"]["facts"] == JSON_FACTS["monza"]
 
 
 def test_read_path_keeps_the_json_on_a_db_error(fresh_weekend, monkeypatch):
@@ -288,4 +288,4 @@ def test_read_path_keeps_the_json_on_a_db_error(fresh_weekend, monkeypatch):
     monkeypatch.setattr(main, "get_readonly_connection", broken)
     response = fresh_weekend.get("/api/race-weekend")
     assert response.status_code == 200
-    assert response.json()["race_weekend"]["circuit"]["facts"] == JSON_FACTS["monza"]
+    assert response.json()["race_weekend"]["next_race"]["circuit"]["facts"] == JSON_FACTS["monza"]

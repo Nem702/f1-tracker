@@ -196,35 +196,27 @@ def _format_constructor_standings(standings, limit):
     ]
 
 
-def _driver_standings_top5(season):
-    # A brand-new season has no standings until its first race — fall back
-    # to the just-finished season so the card still shows something
-    # meaningful ("who's the reigning order") instead of an empty table.
-    standings = _get_standings("driverstandings", season) or _get_standings(
-        "driverstandings", season - 1
-    )
-    return _format_driver_standings(standings, 5)
-
-
-def _constructor_standings_top5(season):
-    standings = _get_standings("constructorstandings", season) or _get_standings(
-        "constructorstandings", season - 1
-    )
-    return _format_constructor_standings(standings, 5)
-
-
-def get_standings(limit=30):
-    """Full driver + constructor standings for the current season, falling
-    back to last season before round 1 has run (same rule as the top-5
-    helpers above) — backs GET /api/standings. `limit` caps rows per
-    table; the default comfortably covers a full ~20-24 entry grid."""
-    now = datetime.now(timezone.utc)
-    season = now.year
+def _standings_with_fallback(season):
+    """Driver + constructor StandingsLists for `season`, or — for a
+    brand-new season with no race run yet — the just-finished season, so
+    the tables still show something meaningful ("who's the reigning
+    order") instead of nothing. Both tables always come from the SAME
+    season. Returns (season, driver_list, constructor_list)."""
     driver_list = _get_standings("driverstandings", season)
     if not driver_list:
         season -= 1
         driver_list = _get_standings("driverstandings", season)
     constructor_list = _get_standings("constructorstandings", season)
+    return season, driver_list, constructor_list
+
+
+def get_standings(limit=30):
+    """Full driver + constructor standings for the current season, falling
+    back to last season before round 1 has run — backs GET /api/standings.
+    `limit` caps rows per table; the default comfortably covers a full
+    ~20-24 entry grid."""
+    now = datetime.now(timezone.utc)
+    season, driver_list, constructor_list = _standings_with_fallback(now.year)
     return {
         "season": season,
         "driver_standings": _format_driver_standings(driver_list, limit),
@@ -232,36 +224,14 @@ def get_standings(limit=30):
     }
 
 
-def get_race_weekend():
-    """Returns the aggregate payload, or None if no upcoming race could be
-    found (e.g. the current season's schedule isn't published yet and
-    next year's isn't either)."""
-    now = datetime.now(timezone.utc)
-    year = now.year
-
-    races, total_rounds = get_season_schedule(year)
-    found = _find_next_race(races, now)
-    if found is None:
-        # This year's calendar is exhausted (season over) or not yet
-        # published — try next year rather than reporting "nothing upcoming"
-        # for months over the off-season.
-        races, total_rounds = get_season_schedule(year + 1)
-        found = _find_next_race(races, now)
-    if found is None:
-        logger.warning("No upcoming race found in %s or %s schedules", year, year + 1)
-        return None
-
+def _next_race_payload(found, total_rounds):
     next_dt, race = found
     season = int(race["season"])
-    round_number = int(race["round"])
     circuit = race["Circuit"]
     location = circuit["Location"]
-
-    last_winner = _get_last_year_winner(season - 1, circuit["circuitId"])
-
     return {
         "season": season,
-        "round": round_number,
+        "round": int(race["round"]),
         "total_rounds": total_rounds,
         "race_name": race.get("raceName"),
         "date_start": next_dt.isoformat(),
@@ -275,8 +245,51 @@ def get_race_weekend():
             "facts": _CIRCUIT_FACTS.get(circuit["circuitId"]),
         },
         "sessions": _extract_sessions(race),
-        "last_year_winner": last_winner,
+        "last_year_winner": _get_last_year_winner(season - 1, circuit["circuitId"]),
+    }
+
+
+def get_race_weekend():
+    """The home page aggregate. Always returns a payload: the last race and
+    the standings are there all year round, and `next_race` is None during
+    the off-season gap when this season's calendar is used up and next
+    season's isn't published yet. (It used to return None for the whole
+    thing in that gap, which blanked the last race and standings too.)
+
+    `season_complete` says whether the standings season has no races left,
+    i.e. its standings leader is the champion."""
+    now = datetime.now(timezone.utc)
+    year = now.year
+
+    this_year, this_year_total = get_season_schedule(year)
+    next_race = None
+    found = _find_next_race(this_year, now)
+    if found is not None:
+        next_race = _next_race_payload(found, this_year_total)
+    else:
+        # This year's calendar is exhausted (season over) or not yet
+        # published — try next year rather than reporting "nothing upcoming"
+        # for months over the off-season.
+        races, total_rounds = get_season_schedule(year + 1)
+        found = _find_next_race(races, now)
+        if found is not None:
+            next_race = _next_race_payload(found, total_rounds)
+        else:
+            logger.info("No upcoming race in the %s or %s schedules yet", year, year + 1)
+
+    base_season = next_race["season"] if next_race else year
+    standings_season, driver_list, constructor_list = _standings_with_fallback(base_season)
+    if standings_season == year:
+        schedule = this_year
+    else:
+        schedule, _ = get_season_schedule(standings_season)
+    season_complete = bool(schedule) and _find_next_race(schedule, now) is None
+
+    return {
+        "next_race": next_race,
         "previous_race": _get_previous_race_recap(now),
-        "driver_standings": _driver_standings_top5(season),
-        "constructor_standings": _constructor_standings_top5(season),
+        "standings_season": standings_season if driver_list else None,
+        "season_complete": season_complete,
+        "driver_standings": _format_driver_standings(driver_list, 5),
+        "constructor_standings": _format_constructor_standings(constructor_list, 5),
     }
