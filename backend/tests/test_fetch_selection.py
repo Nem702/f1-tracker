@@ -8,6 +8,7 @@ import pytest
 
 from backend.pipeline import fetch_laps
 from backend.pipeline.fetch_laps import (
+    current_completed_races,
     format_catch_up,
     get_completed_race_sessions,
     select_sessions_to_fetch,
@@ -37,12 +38,12 @@ def sessions(monkeypatch):
 
 def test_cancelled_session_dropped(sessions):
     sessions([_session(1, 30), _session(2, 20, is_cancelled=True)])
-    assert [s["session_key"] for s in get_completed_race_sessions()] == [1]
+    assert [s["session_key"] for s in get_completed_race_sessions(2026)] == [1]
 
 
 def test_future_session_dropped(sessions):
     sessions([_session(1, 30), _session(2, -5)])
-    assert [s["session_key"] for s in get_completed_race_sessions()] == [1]
+    assert [s["session_key"] for s in get_completed_race_sessions(2026)] == [1]
 
 
 def test_malformed_or_missing_date_end_dropped(sessions):
@@ -50,12 +51,12 @@ def test_malformed_or_missing_date_end_dropped(sessions):
     no_date = _session(3, 10)
     del no_date["date_end"]
     sessions([_session(1, 30), bad_date, no_date])
-    assert [s["session_key"] for s in get_completed_race_sessions()] == [1]
+    assert [s["session_key"] for s in get_completed_race_sessions(2026)] == [1]
 
 
 def test_completed_sessions_sorted_oldest_first(sessions):
     sessions([_session(3, 10), _session(1, 30), _session(2, 20)])
-    assert [s["session_key"] for s in get_completed_race_sessions()] == [1, 2, 3]
+    assert [s["session_key"] for s in get_completed_race_sessions(2026)] == [1, 2, 3]
 
 
 COMPLETED = [_session(1, 30), _session(2, 20), _session(3, 10), _session(4, 3)]
@@ -82,3 +83,23 @@ def test_catch_up_refetches_latest_even_when_stored():
 def test_catch_up_no_completed_races_raises():
     with pytest.raises(ValueError):
         select_sessions_to_fetch([], stored_keys=set())
+
+
+def test_current_season_is_this_year_once_it_has_a_race(monkeypatch):
+    monkeypatch.setattr(fetch_laps, "current_season", lambda: 2027)
+    by_year = {2027: [_session(9, 2)], 2026: [_session(1, 100)]}
+    monkeypatch.setattr(fetch_laps, "get_sessions", lambda year, **_: by_year[year])
+    season, completed = current_completed_races()
+    assert season == 2027
+    assert [s["session_key"] for s in completed] == [9]
+
+
+def test_current_season_falls_back_before_the_first_race(monkeypatch):
+    # January to March: the new year has nothing finished yet, so the
+    # pipeline keeps refreshing the season that just ended.
+    monkeypatch.setattr(fetch_laps, "current_season", lambda: 2027)
+    by_year = {2027: [_session(9, -30)], 2026: [_session(1, 100), _session(2, 90)]}
+    monkeypatch.setattr(fetch_laps, "get_sessions", lambda year, **_: by_year[year])
+    season, completed = current_completed_races()
+    assert season == 2026
+    assert [s["session_key"] for s in completed] == [1, 2]

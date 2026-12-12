@@ -210,13 +210,20 @@ def _standings_with_fallback(season):
     return season, driver_list, constructor_list
 
 
-def get_standings(limit=30):
-    """Full driver + constructor standings for the current season, falling
-    back to last season before round 1 has run — backs GET /api/standings.
+def get_standings(limit=30, season=None):
+    """Full driver + constructor standings — backs GET /api/standings.
+    With no `season`: the current season, falling back to last season
+    before round 1 has run. With a `season`: exactly that season, with
+    empty tables if it has no standings (no fallback, so the answer never
+    names a different season than the one asked for).
     `limit` caps rows per table; the default comfortably covers a full
     ~20-24 entry grid."""
-    now = datetime.now(timezone.utc)
-    season, driver_list, constructor_list = _standings_with_fallback(now.year)
+    if season is None:
+        now = datetime.now(timezone.utc)
+        season, driver_list, constructor_list = _standings_with_fallback(now.year)
+    else:
+        driver_list = _get_standings("driverstandings", season)
+        constructor_list = _get_standings("constructorstandings", season)
     return {
         "season": season,
         "driver_standings": _format_driver_standings(driver_list, limit),
