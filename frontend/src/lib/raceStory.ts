@@ -3,7 +3,7 @@ import type { DriverPair } from "../teams";
 import type { PairDelta } from "./delta";
 import { fmtLapTime } from "../format";
 
-/** Everything the #telemetry header insight and the stat tiles display,
+/** Everything the #compare header insight and the stat tiles display,
  *  derived in one place from one set of inputs — so the sentence and the
  *  tiles can never disagree. Telemetry.tsx computes this from an atomic
  *  per-race snapshot (label + data captured together once every fetch for

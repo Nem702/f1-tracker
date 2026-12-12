@@ -20,10 +20,10 @@ import {
 
 const navItems: { id: SectionId; label: string; icon: (props: { active: boolean }) => ReactElement }[] = [
   { id: "hero", label: "Overview", icon: OverviewIcon },
-  { id: "next-race", label: "Next Race", icon: NextRaceIcon },
   { id: "last-race", label: "Last Race", icon: LastRaceIcon },
   { id: "season-standings", label: "Standings", icon: StandingsIcon },
-  { id: "telemetry", label: "Telemetry", icon: TelemetryIcon },
+  { id: "next-race", label: "Next Race", icon: NextRaceIcon },
+  { id: "compare", label: "Compare", icon: TelemetryIcon },
   { id: "about", label: "About", icon: AboutIcon },
 ];
 

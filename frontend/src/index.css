@@ -577,55 +577,28 @@ html.boot-light body {
 }
 
 /* ---------- hero banner (#hero section) ---------- */
-/* Uncontained — no surface/shadow/radius, bleeding past the content
-   column's own side padding so the circuit trace floats directly on the page
-   aurora as the section's center feature, not a boxed-in panel. */
-
-/* Fills the viewport on load, but not as one centered stack: the intro
-   headline is pinned up near the navbar (it's copy, not the focal point),
-   .hero-stage is the flexible middle that centers the circuit animation —
-   the thing that's actually meant to read as "centered" — and the picker +
-   caption sit at the bottom. `min-height` (not `height`) so a short
-   viewport grows/scrolls instead of clipping content, and `dvh` (with a
-   `vh` fallback for browsers that don't support it) so mobile Safari's
-   address-bar resize doesn't jump or clip the section the way a plain
-   `100vh` would. */
+/* Uncontained copy on the page aurora: one sentence on what the site is, the
+   headline result card, and two buttons, as one centered stack filling the
+   first screen. `min-height` (not `height`) so a short viewport grows/scrolls
+   instead of clipping, and `dvh` (with a `vh` fallback) so mobile Safari's
+   address-bar resize doesn't jump the section. */
 .hero-section {
-  /* No padding-top here: the sticky navbar (position: sticky, not fixed)
-     already reserves its own space in normal flow, so the section starts
-     right after it without help. scroll-margin-top is only for the
-     anchor-jump case (Navbar/useScrollSpy), which doesn't add real layout
-     space the way padding would.
-
-     min-height is `100dvh` *minus* that same navbar space, not a flat
-     `100dvh` — the section's top is already ~navbar-clearance down the
-     page, so a flat 100dvh would force the section itself to be a full
-     screen tall on top of that offset and push its bottom past the
-     viewport by however much the navbar took. */
+  /* No padding-top: the sticky navbar already reserves its own space in
+     normal flow. min-height subtracts that same space so the section ends at
+     the bottom of the first screen rather than a navbar-height past it. */
   scroll-margin-top: var(--navbar-clearance);
   min-height: calc(100vh - var(--navbar-clearance));
   min-height: calc(100dvh - var(--navbar-clearance));
   display: flex;
   flex-direction: column;
-  gap: var(--space-4);
-  padding-bottom: var(--space-6);
-}
-
-/* Phone tier: the stage DOES mount here (plain SVG, no WebGL — there is
-   nothing left worth withholding from a small screen), so this only tightens
-   the vertical rhythm. The hero still owns the first screen and #next-race
-   starts below the fold. */
-@media (max-width: 640px) {
-  .hero-section {
-    justify-content: center;
-    gap: var(--space-5);
-  }
+  justify-content: center;
+  padding: var(--space-6) 0;
 }
 
 .hero-intro {
-  flex: 0 0 auto;
   text-align: center;
-  max-width: 640px;
+  width: 100%;
+  max-width: 720px;
   margin: 0 auto;
 }
 
@@ -633,54 +606,132 @@ html.boot-light body {
   margin: 0;
   /* One step above --fs-display so the page's h1 visibly outranks the
      section h2s (which share the 3.25rem display clamp). */
-  font-size: clamp(2.2rem, 1.5rem + 3vw, 3.75rem);
+  font-size: clamp(2rem, 1.4rem + 2.6vw, 3.4rem);
   font-weight: var(--weight-display);
   letter-spacing: -0.02em;
   line-height: 1.1;
+  text-wrap: balance;
 }
 
-.hero-intro p {
-  margin: var(--space-3) auto 0;
-  max-width: 520px;
-  font-size: 1rem;
-  line-height: 1.5;
+.hero-intro > p {
+  margin: var(--space-4) auto 0;
+  max-width: 560px;
+  font-size: 1.05rem;
+  line-height: 1.55;
   color: var(--ink-secondary);
+  text-wrap: pretty;
 }
 
-/* The anchor falls through to the browser's default link colours (visited
-   purple included) with no rule of its own — .btn-pill supplies the chrome,
-   this just centres the pill and kills the underline .btn-pill doesn't set. */
-.hero-intro__next {
-  margin: var(--space-3) auto 0;
-  text-align: center;
+.hero-intro__result {
+  margin: var(--space-6) auto 0;
+  max-width: 520px;
 }
 
-.hero-intro__next a {
+.hero-intro__actions {
+  margin-top: var(--space-6);
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: var(--space-3);
+}
+
+/* The anchors fall through to the browser's default link colours with no
+   rule of their own; .btn-pill supplies the chrome, this kills the
+   underline. */
+.hero-intro__actions a {
   text-decoration: none;
 }
 
-/* Fixed frame + hidden overflow so the varying word width during the roll
-   never shifts surrounding text; DigitRoll.tsx does the same thing for a
-   single character. */
-.rotating-word {
-  display: inline-block;
-  overflow: hidden;
-  white-space: nowrap;
-  color: var(--accent-ink);
+/* ---------- hero headline result ---------- */
+
+.hero-result {
+  text-align: left;
+  padding: var(--space-5) var(--space-6);
+  border-radius: var(--radius-tile);
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-5);
 }
 
-/* The flexible middle: grows to absorb whatever space the intro and body
-   don't use, then centers the circuit box within itself both ways — this is
-   what makes the animation (not the intro copy) the section's visual center.
-   `min-height: 0` overrides flexbox's default min-height:auto, which would
-   otherwise refuse to shrink below the circuit's content size on short
-   viewports and defeat the "grow the section, don't clip" fallback. */
-.hero-stage {
-  flex: 1 1 auto;
-  min-height: 0;
+.hero-result__eyebrow {
+  margin: 0 0 var(--space-2);
+  font-size: 0.7rem;
+  font-weight: 650;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  color: var(--ink-muted);
+}
+
+.hero-result__champion-name {
+  margin: 0;
   display: flex;
   align-items: center;
-  justify-content: center;
+  gap: var(--space-2);
+  font-size: clamp(1.35rem, 1.1rem + 1vw, 1.75rem);
+  font-weight: 700;
+  letter-spacing: -0.01em;
+  line-height: 1.2;
+  color: var(--ink-primary);
+}
+
+.hero-result__meta {
+  margin: var(--space-1) 0 0;
+  font-size: 0.9rem;
+  color: var(--ink-secondary);
+  font-variant-numeric: tabular-nums;
+}
+
+.hero-result__champion + .hero-result__race {
+  padding-top: var(--space-5);
+  border-top: 1px solid var(--glass-border);
+}
+
+.hero-result__podium {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.hero-result__podium-row {
+  display: flex;
+  align-items: baseline;
+  gap: var(--space-3);
+  font-size: 0.95rem;
+}
+
+.hero-result__pos {
+  min-width: 1.2em;
+  color: var(--ink-muted);
+  font-variant-numeric: tabular-nums;
+}
+
+.hero-result__driver {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-weight: 600;
+  color: var(--ink-primary);
+}
+
+.hero-result__team {
+  color: var(--ink-secondary);
+  font-size: 0.85rem;
+  white-space: nowrap;
+}
+
+@media (max-width: 640px) {
+  .hero-result {
+    padding: var(--space-4) var(--space-5);
+  }
+
+  .hero-result__team {
+    display: none;
+  }
 }
 
 /* ---------- hero circuit trace ---------- */
@@ -691,7 +742,6 @@ html.boot-light body {
   display: flex;
   flex-direction: column;
   align-items: center;
-  margin: 0 calc(var(--content-pad-x) * -1);
 }
 
 /* The measured box. HeroCircuit.tsx puts a ResizeObserver on this element and
@@ -786,6 +836,18 @@ html.boot-light body {
   font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
   font-weight: 600;
   letter-spacing: 0.04em;
+}
+
+/* The driver's code next to each light, in that driver's slot colour. */
+.hero-circuit__code {
+  fill: var(--driver1);
+  text-anchor: middle;
+  font-weight: 700;
+  letter-spacing: 0.04em;
+}
+
+.hero-circuit__light:nth-of-type(2) .hero-circuit__code {
+  fill: var(--driver2);
 }
 
 .hero-circuit__readout {
@@ -988,56 +1050,27 @@ html.boot-light body {
   }
 }
 
-/* Everything below the uncontained hero is capped to a comfortable width and
-   centered: the circuit stage fits itself to its own box, so it never
-   actually fills an ultrawide monitor, but every card/grid below it otherwise
-   would — this keeps the whole section reading as one column roughly as wide
-   as the animation above, not edge to edge. */
-.hero-body {
-  flex: 0 0 auto;
-  /* Explicit width, not just auto margins: as a flex item, `margin: 0 auto`
-     cancels the default cross-axis stretch and drops the box to fit-content
-     sizing — the chip row's intrinsic width (wider than a phone) then
-     inflates the whole body past the viewport, because the switcher's
-     percentage max-width can never resolve against an intrinsically-sized
-     ancestor. width: 100% restores the constraint chain that gives the chip
-     grid a definite width to wrap against. */
-  width: 100%;
-  max-width: 1100px;
-  margin: 0 auto;
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  gap: var(--space-3);
+/* ---------- race replay (#compare) ---------- */
+
+.replay {
+  margin: 0 0 var(--space-6);
+  padding: var(--space-5) var(--space-4) var(--space-4);
+  border-radius: var(--radius-tile);
 }
 
-/* Centers the team switcher under the hero. */
-.hero-body__selectors {
-  /* Same explicit-width story as .hero-body above: the parent's
-     align-items: center would size this to its intrinsic width (the chip
-     grid on one line), overflowing phones. A definite 100% lets the
-     switcher's max-width resolve so the chip grid wraps; desktop looks
-     identical because justify-content already centers the content. */
-  width: 100%;
-  display: flex;
-  flex-wrap: wrap;
-  justify-content: center;
-  align-items: flex-start;
-  gap: var(--space-3);
-}
-
-/* What moved down from the old ribbon-canvas overlay, reworded from a
-   caption ("X vs. Y, lap by lap") into an explanation of the picker it now
-   sits under. */
-.hero-caption {
-  margin: 0;
-  max-width: 480px;
+.replay__caption {
+  margin: var(--space-3) auto 0;
+  max-width: 620px;
   text-align: center;
-  font-size: 14px;
+  font-size: 13.5px;
   line-height: 1.5;
   color: var(--ink-secondary);
-  /* Even out the line lengths — the last line used to be a lone "lap." */
-  text-wrap: balance;
+  text-wrap: pretty;
+}
+
+.replay__caption strong {
+  color: var(--ink-primary);
+  font-weight: 600;
 }
 
 
@@ -1387,6 +1420,11 @@ html.boot-light body {
   box-shadow: var(--shadow-card);
 }
 
+.btn-pill--lg {
+  font-size: 14px;
+  padding: 10px 22px;
+}
+
 .btn-pill--accent {
   color: var(--on-accent);
   background: var(--accent);
@@ -1490,7 +1528,7 @@ html.boot-light body {
 
 /* ---------- page sections (single continuous scroll) ---------- */
 /* Every section below the hero shares one wrapper: capped/centered width
-   (matches .hero-body above it) and a scroll-margin so useScrollSpy's
+   (matches the hero above it) and a scroll-margin so useScrollSpy's
    IntersectionObserver anchors and Navbar's scroll-to-section jumps don't
    tuck a heading's top edge flush behind the sticky navbar. Vertical
    rhythm between sections comes from top padding rather than margin, so a

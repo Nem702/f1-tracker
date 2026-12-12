@@ -2,6 +2,7 @@ import { useEffect, useMemo, useState, type CSSProperties } from "react";
 import { MotionConfig, motion } from "framer-motion";
 import { api } from "./api/client";
 import { useApi, type ApiState } from "./hooks/useApi";
+import type { Race } from "./api/types";
 import { useScrollSpy } from "./hooks/useScrollSpy";
 import { setTint, useMode, useTheme } from "./hooks/useTheme";
 import { cssVars, tintForPair } from "./theme";
@@ -123,13 +124,12 @@ export default function App() {
 
   const races = useApi((_k) => api.races(), 0);
   const drivers = useApi((_k) => api.drivers(), 0);
-  // #next-race and #last-race both read this one payload — a race weekend
-  // recap embeds the previous race alongside the upcoming one, so one fetch
-  // serves both sections' worth of Jolpica data.
+  // #hero, #last-race and #next-race all read this one payload: the last
+  // race's podium, top-5 standings and the upcoming race, in one fetch.
   const raceWeekend = useApi((_k) => api.raceWeekend(), 0);
 
-  // Computed once here, not inside RaceSelector, so both instances (Hero's
-  // and Telemetry's) and the default-selection effect below all agree on
+  // Computed once here, not inside RaceSelector, so the picker and the
+  // default-selection effect below (and #last-race) all agree on
   // what's selectable — filtering inside RaceSelector would leave this
   // effect free to default to a race the user cannot see. `now` is evaluated
   // once per races.data change, not per row.
@@ -244,10 +244,18 @@ export default function App() {
     [laps.data, pair],
   );
 
+  const labelFor = (r: Race | null) =>
+    r ? `${r.location ?? r.circuit_short_name ?? "?"} · ${fmtDate(r.date_start)}` : "";
   const race = races.data?.find((r) => r.session_key === selected) ?? null;
-  const raceLabel = race
-    ? `${race.location ?? race.circuit_short_name ?? "?"} · ${fmtDate(race.date_start)}`
-    : "2026 season";
+  const raceLabel = labelFor(race) || "Latest race";
+
+  // #last-race always shows the most recent race, whatever is picked in
+  // #compare. When the two are the same race, reuse the fetch above.
+  const latestRace = selectableRaces[0] ?? null;
+  const latestKey = latestRace?.session_key ?? null;
+  const latestIsSelected = latestKey !== null && latestKey === selected;
+  const latestResultFetch = useApi(api.officialResult, latestIsSelected ? null : latestKey);
+  const latestResult = latestIsSelected ? officialResult : latestResultFetch;
 
   return (
     <MotionConfig reducedMotion="user">
@@ -262,19 +270,24 @@ export default function App() {
         <div className="content">
           <section id="hero" className="hero-section">
             <Hero
-              laps={laps.data ?? []}
-              pit={pit.data ?? []}
-              raceControl={raceControl.data ?? []}
-              race={race}
               raceWeekend={raceWeekend.data?.race_weekend ?? null}
-              pair={pair}
-              rosters={rosters}
-              onSelectPair={selectH2h}
-              onSelectTeam={selectTeam}
-              races={selectableRaces}
-              selected={selected}
-              onSelectRace={setSelected}
+              loading={raceWeekend.loading}
             />
+          </section>
+
+          <section id="last-race" className="page-section" data-band="a">
+            <LastRace
+              recap={raceWeekend.data?.race_weekend?.previous_race ?? null}
+              recapLoading={raceWeekend.loading}
+              result={latestResult.data?.official_result ?? null}
+              resultLoading={latestResult.loading || races.loading}
+              resultError={latestResult.error}
+              raceLabel={labelFor(latestRace)}
+            />
+          </section>
+
+          <section id="season-standings" className="page-section" data-band="b">
+            <Standings />
           </section>
 
           <section id="next-race" className="page-section" data-band="a">
@@ -285,22 +298,7 @@ export default function App() {
             />
           </section>
 
-          <section id="last-race" className="page-section" data-band="b">
-            <LastRace
-              recap={raceWeekend.data?.race_weekend?.previous_race ?? null}
-              recapLoading={raceWeekend.loading}
-              result={officialResult.data?.official_result ?? null}
-              resultLoading={officialResult.loading || bootstrapping}
-              resultError={officialResult.error}
-              raceLabel={raceLabel}
-            />
-          </section>
-
-          <section id="season-standings" className="page-section" data-band="a">
-            <Standings />
-          </section>
-
-          <section id="telemetry" className="page-section" data-band="b">
+          <section id="compare" className="page-section" data-band="b">
             <Telemetry
               races={selectableRaces}
               selected={selected}

@@ -35,7 +35,7 @@ export function About() {
         <h2 className="section__title">Real data, end to end.</h2>
         <p className="about__body">
           F1 Tracker is a personal skill-building project that follows the
-          full 2026 grid — all {TEAM_ORDER.length} constructors — across the
+          full grid — all {TEAM_ORDER.length} constructors — across the
           season. Pick a team to compare its driver pair, or put any two of
           the {TEAM_ORDER.length * 2} tracked drivers head-to-head. Real
           timing data from the OpenF1 API lands in a Postgres database, a
