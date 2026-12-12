@@ -37,7 +37,17 @@ def upsert_race(conn, session):
     logger.debug("upserted race session_key=%s (%s)", session["session_key"], session.get("location"))
 
 
-def upsert_driver(conn, driver_number, name, team_name, name_acronym):
+def upsert_driver(conn, session, driver_number, name, team_name, name_acronym):
+    """Writes both tables in one transaction. `drivers` (the foreign-key
+    target for every per-driver table) keeps only the car number's latest
+    details; driver_seasons keeps them per season, so a team change next
+    season doesn't rewrite this one.
+
+    Within a season the newest race wins: as_of is the race's start, and an
+    older race (catch-up runs after the latest one) never overwrites a row
+    written from a newer one."""
+    year = session["year"]
+    as_of = session["date_start"]
     with conn.cursor() as cur:
         cur.execute(
             """
@@ -50,8 +60,21 @@ def upsert_driver(conn, driver_number, name, team_name, name_acronym):
             """,
             (driver_number, name, team_name, name_acronym),
         )
+        cur.execute(
+            """
+            INSERT INTO driver_seasons (year, driver_number, name, team_name, name_acronym, as_of)
+            VALUES (%s, %s, %s, %s, %s, %s)
+            ON CONFLICT (year, driver_number) DO UPDATE SET
+                name = EXCLUDED.name,
+                team_name = EXCLUDED.team_name,
+                name_acronym = EXCLUDED.name_acronym,
+                as_of = EXCLUDED.as_of
+            WHERE driver_seasons.as_of IS NULL OR driver_seasons.as_of <= EXCLUDED.as_of
+            """,
+            (year, driver_number, name, team_name, name_acronym, as_of),
+        )
     conn.commit()
-    logger.debug("upserted driver #%d (%s, %s)", driver_number, name, team_name)
+    logger.debug("upserted driver #%d (%s, %s) for %s", driver_number, name, team_name, year)
 
 
 def upsert_laps(conn, session_key, driver_number, laps):

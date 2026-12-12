@@ -111,3 +111,24 @@ def test_mid_season(jolpica):
     assert result["next_race"]["total_rounds"] == 2
     assert result["standings_season"] == 2026
     assert result["season_complete"] is False
+
+
+def test_standings_for_a_named_season_never_falls_back(jolpica):
+    jolpica({}, {2025, 2026})
+
+    assert rw.get_standings(season=2025)["driver_standings"][0]["driver_name"] == "Leader2025 X"
+
+    # 2027 has no race run: an empty 2027 table, not 2026's.
+    empty = rw.get_standings(season=2027)
+    assert empty == {"season": 2027, "driver_standings": [], "constructor_standings": []}
+
+
+def test_standings_without_a_season_falls_back_before_round_one(jolpica):
+    FixedDatetime.now_value = datetime(2027, 3, 1, tzinfo=timezone.utc)
+    try:
+        jolpica({}, {2026})
+        result = rw.get_standings()
+    finally:
+        FixedDatetime.now_value = datetime(2026, 12, 11, 12, 0, tzinfo=timezone.utc)
+
+    assert result["season"] == 2026

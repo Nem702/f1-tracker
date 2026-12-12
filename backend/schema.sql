@@ -16,6 +16,18 @@ CREATE TABLE drivers (
     name_acronym TEXT
 );
 
+-- One row per driver per season: `drivers` above only keeps each car
+-- number's latest details. Same table as backend/sql/17-driver-seasons.sql.
+CREATE TABLE IF NOT EXISTS driver_seasons (
+    year INTEGER NOT NULL,
+    driver_number INTEGER NOT NULL REFERENCES drivers(driver_number),
+    name TEXT NOT NULL,
+    team_name TEXT,
+    name_acronym TEXT,
+    as_of TIMESTAMPTZ,
+    PRIMARY KEY (year, driver_number)
+);
+
 CREATE TABLE laps (
     session_key INTEGER REFERENCES races(session_key),
     driver_number INTEGER REFERENCES drivers(driver_number),

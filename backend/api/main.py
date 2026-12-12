@@ -37,7 +37,7 @@ from datetime import datetime, timezone
 from pathlib import Path
 
 import psycopg2
-from fastapi import FastAPI, Depends, HTTPException, Request, Response
+from fastapi import FastAPI, Depends, HTTPException, Query, Request, Response
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.middleware.gzip import GZipMiddleware
 from fastapi.responses import JSONResponse
@@ -421,27 +421,37 @@ def race_weekend():
 
 
 # Full/uncapped standings changes on the same cadence as race-weekend's
-# top-5 cards, so it gets the same TTL and cache shape.
+# top-5 cards, so it gets the same TTL. One cache slot per requested season:
+# "current" for no ?season= (which can fall back a year before round 1),
+# otherwise the year. The years are bounded by _require_known_season, so the dict is too.
 _STANDINGS_TTL_SECONDS = 6 * 60 * 60
-_standings_cache = {"payload": None, "fetched_at": 0.0}
+_standings_cache: dict[str, dict] = {}  # key -> {"payload", "fetched_at"}
 _STANDINGS_CACHE_FILE = Path(__file__).resolve().parents[1] / ".standings_cache.json"
 
 
 def _load_standings_cache():
+    """The file maps cache key -> payload. A file from before per-season
+    caching holds one payload (the current season); it's kept as "current"."""
     try:
-        payload = json.loads(_STANDINGS_CACHE_FILE.read_text(encoding="utf-8"))
+        data = json.loads(_STANDINGS_CACHE_FILE.read_text(encoding="utf-8"))
     except FileNotFoundError:
         return
     except Exception:
         logger.exception("standings cache file unreadable - ignoring it")
         return
-    if isinstance(payload, dict) and "standings" in payload:
-        _standings_cache["payload"] = payload
+    if not isinstance(data, dict):
+        return
+    if "standings" in data:
+        data = {"current": data}
+    for key, payload in data.items():
+        if isinstance(payload, dict) and "standings" in payload:
+            _standings_cache[key] = {"payload": payload, "fetched_at": 0.0}
 
 
-def _save_standings_cache(payload):
+def _save_standings_cache():
     try:
-        _STANDINGS_CACHE_FILE.write_text(json.dumps(payload), encoding="utf-8")
+        data = {key: slot["payload"] for key, slot in _standings_cache.items()}
+        _STANDINGS_CACHE_FILE.write_text(json.dumps(data), encoding="utf-8")
     except Exception:
         logger.exception("standings cache file unwritable - continuing without persistence")
 
@@ -449,35 +459,69 @@ def _save_standings_cache(payload):
 _load_standings_cache()
 
 
+# ?season= as used by /api/races, /api/drivers and /api/standings. The World
+# Championship started in 1950; the upper bound is loose here and tightened
+# to "next year" at request time by _require_known_season (a bound computed
+# at import would go stale in a process that runs past New Year).
+SeasonParam = Query(None, ge=1950, le=2100)
+
+
+def _require_known_season(season):
+    """A year past next year has no calendar anywhere: a 422, not a Jolpica
+    call or a cache slot."""
+    if season is not None and season > datetime.now(timezone.utc).year + 1:
+        raise HTTPException(status_code=422, detail=f"No season {season} yet")
+
+
+@app.get("/api/seasons")
+def seasons(conn=Depends(get_db)):
+    """Seasons with stored races, newest first. The races table only holds
+    completed races, so every season listed has at least one finished race."""
+    logger.debug("GET /api/seasons")
+    return query(
+        conn,
+        """
+        SELECT year, count(*) AS races, max(date_start) AS latest_race
+        FROM races
+        WHERE year IS NOT NULL
+        GROUP BY year
+        ORDER BY year DESC
+        """,
+    )
+
+
 @app.get("/api/standings")
-def standings():
-    """Full/uncapped current-season driver + constructor standings, for
-    the dedicated Standings page (Race Weekend's own standings cards stay
-    top-5, unaffected by this). Same TTL + disk-fallback cache shape as
-    /api/race-weekend, never a 5xx."""
+def standings(season: int | None = SeasonParam):
+    """Full/uncapped driver + constructor standings, for the Standings
+    section (Race Weekend's own standings cards stay top-5, unaffected by
+    this). No ?season= means the current season (last season before round
+    1); ?season=YYYY means exactly that one. Same TTL + disk-fallback cache
+    shape as /api/race-weekend, never a 5xx."""
+    _require_known_season(season)
+    key = "current" if season is None else str(season)
     now = time.monotonic()
-    cached = _standings_cache["payload"]
-    cache_age = now - _standings_cache["fetched_at"]
+    slot = _standings_cache.get(key)
+    cached = slot["payload"] if slot else None
+    cache_age = now - slot["fetched_at"] if slot else 0.0
 
     if cached is not None and cache_age < _STANDINGS_TTL_SECONDS:
-        logger.debug("GET /api/standings - cache hit (age %.0fs)", cache_age)
+        logger.debug("GET /api/standings?season=%s - cache hit (age %.0fs)", key, cache_age)
         return cached
 
     try:
-        result = get_standings()
+        result = get_standings(season=season)
     except Exception:
-        logger.exception("GET /api/standings - Jolpica fetch failed")
+        logger.exception("GET /api/standings?season=%s - Jolpica fetch failed", key)
         if cached is not None:
-            logger.warning("GET /api/standings - serving stale cache after fetch error")
+            logger.warning("GET /api/standings?season=%s - serving stale cache after fetch error", key)
             return cached
-        logger.warning("GET /api/standings - no usable cache, returning null")
+        logger.warning("GET /api/standings?season=%s - no usable cache, returning null", key)
         return {"standings": None, "fetched_at": _utc_now_iso()}
 
     payload = {"standings": result, "fetched_at": _utc_now_iso()}
-    _standings_cache["payload"] = payload
-    _standings_cache["fetched_at"] = now
-    _save_standings_cache(payload)
-    logger.debug("GET /api/standings - fetched fresh from Jolpica")
+    _standings_cache[key] = {"payload": payload, "fetched_at": now}
+    _save_standings_cache()
+    logger.debug("GET /api/standings?season=%s - fetched fresh from Jolpica", key)
     return payload
 
 
@@ -572,8 +616,9 @@ def official_result(session_key: int, conn=Depends(get_db)):
 
 
 @app.get("/api/races")
-def races(conn=Depends(get_db)):
-    logger.debug("GET /api/races")
+def races(season: int | None = SeasonParam, conn=Depends(get_db)):
+    """Stored races, newest first: every season, or one with ?season=."""
+    logger.debug("GET /api/races?season=%s", season)
     # EXISTS, not a COUNT join — this endpoint is called on every page load
     # and a semi-join stops at the first matching lap row instead of
     # aggregating the full laps table (~14k rows) per race.
@@ -583,15 +628,31 @@ def races(conn=Depends(get_db)):
         SELECT r.*,
                EXISTS (SELECT 1 FROM laps l WHERE l.session_key = r.session_key) AS has_laps
         FROM races r
+        WHERE %(season)s::int IS NULL OR r.year = %(season)s
         ORDER BY r.date_start DESC
         """,
+        {"season": season},
     )
 
 
 @app.get("/api/drivers")
-def drivers(conn=Depends(get_db)):
-    logger.debug("GET /api/drivers")
-    return query(conn, "SELECT * FROM drivers ORDER BY driver_number")
+def drivers(season: int | None = SeasonParam, conn=Depends(get_db)):
+    """With ?season=: that season's drivers with the team they drove for
+    then (driver_seasons; an unknown season is an empty list). Without it:
+    each car number's latest details, as before seasons existed."""
+    logger.debug("GET /api/drivers?season=%s", season)
+    if season is None:
+        return query(conn, "SELECT * FROM drivers ORDER BY driver_number")
+    return query(
+        conn,
+        """
+        SELECT year, driver_number, name, team_name, name_acronym
+        FROM driver_seasons
+        WHERE year = %s
+        ORDER BY driver_number
+        """,
+        (season,),
+    )
 
 
 @app.get("/api/races/{session_key}/laps")

@@ -37,7 +37,14 @@ from backend.pipeline.store import (
 from backend.pipeline.fetch_audit import assert_fetch_counts
 
 
-def get_completed_race_sessions(year=2026):
+def current_season(now=None):
+    """The calendar year, which is the season being raced from the first
+    race (March) to the last (December). Between seasons, before the new
+    year's first race, current_completed_races() falls back a year."""
+    return (now or datetime.now(timezone.utc)).year
+
+
+def get_completed_race_sessions(year):
     """All completed race sessions for a year, oldest first."""
     now = datetime.now(timezone.utc)
     races = get_sessions(year=year, session_name="Race")
@@ -60,11 +67,18 @@ def get_completed_race_sessions(year=2026):
     return completed
 
 
-def get_latest_completed_race_session(year=2026):
-    completed = get_completed_race_sessions(year)
+def current_completed_races():
+    """(season, completed races oldest first) for the season the pipeline
+    keeps up to date: this year once its first race is done, otherwise last
+    year — so January to March still refreshes the finished season instead
+    of failing on an empty one."""
+    season = current_season()
+    completed = get_completed_race_sessions(season)
     if not completed:
-        raise ValueError(f"No completed races found for {year}")
-    return completed[-1]
+        logger.info("No completed races in %d yet - using %d", season, season - 1)
+        season -= 1
+        completed = get_completed_race_sessions(season)
+    return season, completed
 
 
 def select_sessions_to_fetch(completed, stored_keys):
@@ -185,7 +199,7 @@ def process_session(conn, session):
         number = record["driver_number"]
         name = record.get("full_name") or record.get("name_acronym") or str(number)
 
-        upsert_driver(conn, number, name, record.get("team_name"), record.get("name_acronym"))
+        upsert_driver(conn, session, number, name, record.get("team_name"), record.get("name_acronym"))
 
         laps = laps_by_driver.get(number, [])
         upsert_laps(conn, session_key, number, laps)
@@ -222,12 +236,13 @@ def process_session(conn, session):
 def main():
     logger.info("F1 tracker run started")
 
-    completed = get_completed_race_sessions()
+    season, completed = current_completed_races()
     if not completed:
-        raise ValueError("No completed races found for 2026")
+        raise ValueError(f"No completed races found for {season + 1} or {season}")
     session = completed[-1]
     logger.info(
-        "Latest completed race: %s (%s) — session_key=%s",
+        "Season %d, latest completed race: %s (%s) — session_key=%s",
+        season,
         session["location"],
         session["date_start"],
         session["session_key"],
