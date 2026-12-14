@@ -18,6 +18,8 @@ export interface Race {
 }
 
 export interface Driver {
+  /** Set by /api/drivers?season= (one row per driver per season). */
+  year?: number;
   driver_number: number;
   name: string;
   team_name: string | null;

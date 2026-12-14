@@ -19,7 +19,7 @@ function withGap<T extends { points: number }>(rows: T[]): (T & { gap: string | 
   }));
 }
 
-/** #season-standings section body: full/uncapped current-season driver +
+/** #season-standings section body: full/uncapped driver +
  *  constructor championship tables — the one canonical standings table now
  *  (the old top-5 preview embedded in Race Weekend is gone; #next-race can
  *  deep-link here instead of duplicating it). Self-contained (owns its own
@@ -30,8 +30,17 @@ function withGap<T extends { points: number }>(rows: T[]): (T & { gap: string | 
  *  that nothing is hidden for good). Tracked teams wear their swatch dot;
  *  untracked teams the muted default — the dots that are colored are the
  *  ones with telemetry below. */
-export function Standings() {
-  const s = useApi((_k) => api.standings(), 0);
+interface Props {
+  season: number | null;
+  /** True while the races list (which decides the season) is in flight. */
+  seasonLoading: boolean;
+}
+
+export function Standings({ season, seasonLoading }: Props) {
+  // Keyed by the season picker's season; idle (null) until the races list
+  // has said which seasons exist. While a new season loads, the previous
+  // tables hold (useApi keeps data), dimmed by ChartCard's loading state.
+  const s = useApi(api.standings, season);
   const data = s.data?.standings ?? null;
 
   const gapCell = (row: Record<string, unknown>): ReactNode =>
@@ -121,7 +130,7 @@ export function Standings() {
           <ChartCard
             title="Drivers"
             hasData={driverTable.rows.length > 0}
-            loading={s.loading}
+            loading={s.loading || seasonLoading}
             error={s.error}
             emptyText="No driver standings available yet."
           >
@@ -132,7 +141,7 @@ export function Standings() {
           <ChartCard
             title="Constructors"
             hasData={constructorTable.rows.length > 0}
-            loading={s.loading}
+            loading={s.loading || seasonLoading}
             error={s.error}
             emptyText="No constructor standings available yet."
           >
