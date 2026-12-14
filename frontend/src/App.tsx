@@ -19,6 +19,13 @@ import {
 import { HERO_CIRCUITS_ATTRIBUTION } from "./data/heroCircuits";
 import { deriveDelta } from "./lib/delta";
 import { filterSelectableRaces } from "./lib/selectableRaces";
+import {
+  readSeasonParam,
+  recapFromResult,
+  resolveSeason,
+  seasonsFromRaces,
+  withSeasonParam,
+} from "./lib/seasons";
 import { fmtDate } from "./format";
 import { Navbar } from "./components/Navbar";
 import { SECTIONS, normalizeHash } from "./viewState";
@@ -122,10 +129,12 @@ export default function App() {
     };
   }, []);
 
+  // Every season's races in one fetch: the season list is derived from it
+  // (see seasonsFromRaces), so nothing waits on a separate /api/seasons call.
   const races = useApi((_k) => api.races(), 0);
-  const drivers = useApi((_k) => api.drivers(), 0);
   // #hero, #last-race and #next-race all read this one payload: the last
   // race's podium, top-5 standings and the upcoming race, in one fetch.
+  // It always describes the newest race overall, whatever season is picked.
   const raceWeekend = useApi((_k) => api.raceWeekend(), 0);
 
   // Computed once here, not inside RaceSelector, so the picker and the
@@ -133,19 +142,57 @@ export default function App() {
   // what's selectable — filtering inside RaceSelector would leave this
   // effect free to default to a race the user cannot see. `now` is evaluated
   // once per races.data change, not per row.
-  const selectableRaces = useMemo(
+  const allSelectableRaces = useMemo(
     () => filterSelectableRaces(races.data ?? [], Date.now()),
     [races.data],
   );
 
+  // ---- season ---------------------------------------------------------------
+  // The picker in #compare sets it; the race list, #last-race and
+  // #season-standings follow it. ?season= in the URL is what was asked for;
+  // resolveSeason turns an unknown or missing one into the newest season
+  // with a finished race. Null only until the races list arrives.
+  const seasons = useMemo(() => seasonsFromRaces(allSelectableRaces), [allSelectableRaces]);
+  const [requestedSeason, setRequestedSeason] = useState<number | null>(() =>
+    readSeasonParam(window.location.search),
+  );
+  const season = resolveSeason(requestedSeason, seasons);
+  const selectSeason = (year: number) => {
+    setRequestedSeason(year);
+    try {
+      // replaceState, like every other picker here: a season switch is a
+      // view change, not a page to go Back to. Keeps the #section hash.
+      window.history.replaceState(window.history.state, "", withSeasonParam(window.location.href, year));
+    } catch {
+      // A URL that can't be rewritten only loses the shareable link.
+    }
+  };
+
+  const selectableRaces = useMemo(
+    () => allSelectableRaces.filter((r) => r.year === season),
+    [allSelectableRaces, season],
+  );
+
   const [selected, setSelected] = useState<number | null>(null);
 
-  // Default to the most recent SELECTABLE race once the list arrives.
+  // Default to the season's most recent SELECTABLE race once the list
+  // arrives, and again whenever the season changes: a selection that isn't
+  // in this season's list (the previous season's race) is replaced.
   useEffect(() => {
-    if (selected === null && selectableRaces.length > 0) {
+    if (selectableRaces.length === 0) return;
+    if (selected === null || !selectableRaces.some((r) => r.session_key === selected)) {
       setSelected(selectableRaces[0].session_key);
     }
   }, [selectableRaces, selected]);
+
+  // That season's drivers with the team they drove for then. Rows are
+  // filtered to the season because useApi holds the previous season's rows
+  // while the new ones load — a roster mixing two seasons would be wrong.
+  const drivers = useApi(api.drivers, season);
+  const seasonDrivers = useMemo(
+    () => (drivers.data ?? []).filter((d) => d.year === season),
+    [drivers.data, season],
+  );
 
   // ---- pair model -----------------------------------------------------------
   // Rosters come from the API (which resolved drivers per-session from
@@ -159,10 +206,10 @@ export default function App() {
   const rosters = useMemo(
     () =>
       buildRosters(
-        drivers.data ?? [],
-        raceResult ? raceEntrants(raceResult, drivers.data ?? []) : undefined,
+        seasonDrivers,
+        raceResult ? raceEntrants(raceResult, seasonDrivers) : undefined,
       ),
-    [drivers.data, raceResult],
+    [seasonDrivers, raceResult],
   );
 
   const [selection, setSelection] = useState<Selection | null>(readStoredSelection);
@@ -249,13 +296,27 @@ export default function App() {
   const race = races.data?.find((r) => r.session_key === selected) ?? null;
   const raceLabel = labelFor(race) || "Latest race";
 
-  // #last-race always shows the most recent race, whatever is picked in
-  // #compare. When the two are the same race, reuse the fetch above.
+  // #last-race shows the picked season's most recent race, whatever race
+  // is picked in #compare. When the two are the same race, reuse the fetch
+  // above.
   const latestRace = selectableRaces[0] ?? null;
   const latestKey = latestRace?.session_key ?? null;
   const latestIsSelected = latestKey !== null && latestKey === selected;
   const latestResultFetch = useApi(api.officialResult, latestIsSelected ? null : latestKey);
   const latestResult = latestIsSelected ? officialResult : latestResultFetch;
+
+  // The header podium: race-weekend's recap when it's this season's (it
+  // arrives first, with the page's first fetch), otherwise built from the
+  // official result — previous_race only ever describes the newest race.
+  // The season checks keep a held, previous-season payload from showing.
+  const weekendRecap = raceWeekend.data?.race_weekend?.previous_race ?? null;
+  const latestOfficial = latestResult.data?.official_result ?? null;
+  const lastRaceRecap =
+    weekendRecap && weekendRecap.season === season
+      ? weekendRecap
+      : latestOfficial && latestOfficial.season === season && latestRace?.date_start
+        ? recapFromResult(latestOfficial, latestRace.date_start)
+        : null;
 
   return (
     <MotionConfig reducedMotion="user">
@@ -277,8 +338,8 @@ export default function App() {
 
           <section id="last-race" className="page-section" data-band="a">
             <LastRace
-              recap={raceWeekend.data?.race_weekend?.previous_race ?? null}
-              recapLoading={raceWeekend.loading}
+              recap={lastRaceRecap}
+              recapLoading={raceWeekend.loading || latestResult.loading || races.loading}
               result={latestResult.data?.official_result ?? null}
               resultLoading={latestResult.loading || races.loading}
               resultError={latestResult.error}
@@ -287,7 +348,7 @@ export default function App() {
           </section>
 
           <section id="season-standings" className="page-section" data-band="b">
-            <Standings />
+            <Standings season={season} seasonLoading={races.loading} />
           </section>
 
           <section id="next-race" className="page-section" data-band="a">
@@ -300,6 +361,9 @@ export default function App() {
 
           <section id="compare" className="page-section" data-band="b">
             <Telemetry
+              seasons={seasons}
+              season={season}
+              onSelectSeason={selectSeason}
               races={selectableRaces}
               selected={selected}
               onSelectRace={setSelected}

@@ -27,7 +27,8 @@ async function get<T>(path: string): Promise<T> {
 
 export const api = {
   races: () => get<Race[]>("/api/races"),
-  drivers: () => get<Driver[]>("/api/drivers"),
+  /** That season's drivers, with the team they drove for then. */
+  drivers: (season: number) => get<Driver[]>(`/api/drivers?season=${season}`),
   laps: (sk: number) => get<Lap[]>(`/api/races/${sk}/laps`),
   stints: (sk: number) => get<Stint[]>(`/api/races/${sk}/stints`),
   pit: (sk: number) => get<PitStop[]>(`/api/races/${sk}/pit`),
@@ -39,5 +40,5 @@ export const api = {
   raceWeekend: () => get<RaceWeekendResponse>("/api/race-weekend"),
   officialResult: (sk: number) =>
     get<OfficialResultResponse>(`/api/races/${sk}/official-result`),
-  standings: () => get<StandingsResponse>("/api/standings"),
+  standings: (season: number) => get<StandingsResponse>(`/api/standings?season=${season}`),
 };

@@ -6,10 +6,12 @@ import type { PairDelta } from "../lib/delta";
 import { summarizeRace, type RaceSummary } from "../lib/raceStory";
 import { SectionHeading } from "./SectionHeading";
 import { RaceSelector } from "./RaceSelector";
+import { SeasonSelector } from "./SeasonSelector";
 import { TeamSwitcher } from "./TeamSwitcher";
 import { StatTiles } from "./StatTiles";
 import { Reveal } from "./Reveal";
 import { HeroCircuit } from "./HeroCircuit";
+import { circuitForRace } from "../lib/heroCircuit";
 
 // Recharts is only ever needed for this one section — lazy-loading keeps it
 // out of the initial bundle for everyone who never scrolls this far.
@@ -24,6 +26,9 @@ const RaceControlFeed = lazy(() =>
 );
 
 interface Props {
+  seasons: number[];
+  season: number | null;
+  onSelectSeason: (season: number) => void;
   races: Race[];
   selected: number | null;
   onSelectRace: (sessionKey: number) => void;
@@ -54,6 +59,9 @@ interface Props {
  *  (Sakhir/Jeddah shipped a roster with zero telemetry) are visible and
  *  explained rather than silently empty. */
 export function Telemetry({
+  seasons,
+  season,
+  onSelectSeason,
   races,
   selected,
   onSelectRace,
@@ -127,6 +135,7 @@ export function Telemetry({
       />
 
       <div className="filters">
+        <SeasonSelector seasons={seasons} value={season} onChange={onSelectSeason} />
         <RaceSelector races={races} value={selected} onChange={onSelectRace} />
         {race && (
           <span className="filters__meta">
@@ -153,8 +162,9 @@ export function Telemetry({
         </div>
       )}
 
-      {/* Race replay: renders nothing for a circuit without an outline. */}
-      {race && (
+      {/* Race replay: the whole card, caption included, is left out for a
+          circuit without an outline (older seasons' venues may have none). */}
+      {race && circuitForRace(race) && (
         <Reveal>
           <div className="replay glass">
             <HeroCircuit
