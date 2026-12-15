@@ -30,6 +30,8 @@ import {
   buildRosters,
   defaultTeam,
   raceEntrants,
+  teamCode,
+  teamDisplayName,
   teamSlugFromName,
 } from "../src/teams.ts";
 import type { TeamRoster, TeamSlug } from "../src/teams.ts";
@@ -223,6 +225,92 @@ test("H2H list stays season-wide whatever the race", () => {
   const rosters = buildRosters(DRIVERS, raceEntrants(MADRID, DRIVERS));
   const redbull = rosters.find((r) => r.slug === "redbull");
   assert.deepEqual(redbull?.drivers.map((d) => d.acronym), ["VER", "HAD", "LAW"]);
+});
+
+// ---- earlier seasons (2023-2025) --------------------------------------------
+//
+// Names fetched live: OpenF1 /v1/drivers (first and last race of each
+// season) and Jolpica /ergast/f1/{2023,2024,2025}/constructors.
+
+test("earlier names resolve to today's team", () => {
+  assert.equal(teamSlugFromName("AlphaTauri"), "racingbulls"); // both, 2023
+  assert.equal(teamSlugFromName("RB"), "racingbulls"); // OpenF1 2024
+  assert.equal(teamSlugFromName("Alfa Romeo"), "audi"); // both, 2023
+  assert.equal(teamSlugFromName("Kick Sauber"), "audi"); // OpenF1 2024-25
+  assert.equal(teamSlugFromName("Sauber"), "audi"); // Jolpica 2024-25
+});
+
+test("RB is matched whole, never as a substring", () => {
+  assert.equal(teamSlugFromName("rb"), "racingbulls");
+  assert.equal(teamSlugFromName("Herbie Racing"), null);
+  assert.notEqual(teamSlugFromName("Red Bull Racing"), "racingbulls");
+});
+
+test("earlier names are shown with their own name and code", () => {
+  const shown = (name: string) => {
+    const slug = teamSlugFromName(name);
+    assert.ok(slug, name);
+    return [teamDisplayName(slug, name), teamCode(slug, name)];
+  };
+  assert.deepEqual(shown("Alfa Romeo"), ["Alfa Romeo", "ALF"]);
+  assert.deepEqual(shown("Kick Sauber"), ["Sauber", "SAU"]);
+  assert.deepEqual(shown("Sauber"), ["Sauber", "SAU"]);
+  assert.deepEqual(shown("AlphaTauri"), ["AlphaTauri", "ATR"]);
+  assert.deepEqual(shown("RB"), ["RB", "BUL"]);
+  // Today's names are unchanged.
+  assert.deepEqual(shown("Audi"), ["Audi", "AUD"]);
+  assert.deepEqual(shown("Racing Bulls"), ["Racing Bulls", "BUL"]);
+  assert.deepEqual(shown("RB F1 Team"), ["Racing Bulls", "BUL"]);
+  assert.deepEqual(shown("Haas F1 Team"), ["Haas", "HAA"]);
+});
+
+const driver = (driver_number: number, name_acronym: string, team_name: string): Driver => ({
+  driver_number,
+  name_acronym,
+  name: `X ${name_acronym}`,
+  team_name,
+});
+
+const SEASON_2023: Driver[] = [
+  driver(77, "BOT", "Alfa Romeo"), driver(24, "ZHO", "Alfa Romeo"),
+  driver(22, "TSU", "AlphaTauri"), driver(21, "DEV", "AlphaTauri"),
+  driver(3, "RIC", "AlphaTauri"), driver(40, "LAW", "AlphaTauri"),
+  driver(27, "HUL", "Haas F1 Team"), driver(20, "MAG", "Haas F1 Team"),
+];
+
+test("a 2023 roster gets chips under that season's names", () => {
+  const rosters = buildRosters(SEASON_2023);
+  assert.deepEqual(
+    rosters.map((r) => [r.slug, r.name, r.code]),
+    [
+      ["racingbulls", "AlphaTauri", "ATR"],
+      ["audi", "Alfa Romeo", "ALF"],
+      ["haas", "Haas", "HAA"],
+    ],
+  );
+});
+
+test("the next lead in line takes slot 0 when the usual one is absent", () => {
+  const rosters = buildRosters(SEASON_2023);
+  const duo = (slug: TeamSlug) => {
+    const r = rosters.find((x) => x.slug === slug);
+    assert.ok(r, slug);
+    return r.duo.map((d) => [d.acronym, d.slot]);
+  };
+  assert.deepEqual(duo("audi"), [["BOT", 0], ["ZHO", 1]]);
+  assert.deepEqual(duo("haas"), [["HUL", 0], ["MAG", 1]]);
+});
+
+test("a race pair without the season's lead gets its own", () => {
+  // AlphaTauri at Melbourne 2023: TSU and DEV. LAW (the first choice) is in
+  // the season roster, but not in this race, so TSU leads the pair.
+  const melbourne = result([["TSU", "AlphaTauri"], ["DEV", "AlphaTauri"]]);
+  const rosters = buildRosters(SEASON_2023, raceEntrants(melbourne, SEASON_2023));
+  const r = rosters.find((x) => x.slug === "racingbulls");
+  assert.deepEqual(r?.duo.map((d) => [d.acronym, d.slot]), [["TSU", 0], ["DEV", 1]]);
+  // Season-wide, LAW still leads and TSU is slot 1.
+  assert.equal(r?.drivers.find((d) => d.acronym === "TSU")?.slot, 1);
+  assert.equal(r?.drivers.find((d) => d.acronym === "LAW")?.slot, 0);
 });
 
 // ---- default team -----------------------------------------------------------

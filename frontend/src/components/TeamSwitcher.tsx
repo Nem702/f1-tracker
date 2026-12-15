@@ -118,7 +118,7 @@ export function TeamSwitcher({ rosters, pair, onSelectPair, onSelectTeam }: Prop
               animate="show"
             >
               <span className="team-chip__mark">
-                <TeamMark slug={roster.slug} />
+                <TeamMark slug={roster.slug} code={roster.code} />
               </span>
               <span className="team-chip__name">{roster.name}</span>
               <span className="team-chip__duo">

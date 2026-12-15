@@ -108,6 +108,11 @@ def format_catch_up(missing):
     )
 
 
+def expected_grid_size(year):
+    """Cars on the grid: 20 (ten teams) until Cadillac joined in 2026."""
+    return 22 if year >= 2026 else 20
+
+
 def _group_by_driver(rows, endpoint):
     """Bucket a session-wide payload by driver_number.
 
@@ -178,10 +183,11 @@ def process_session(conn, session):
 
     assert_fetch_counts(counts, session_key)
 
-    if len(tracked) != 22:
+    expected = expected_grid_size(session["year"])
+    if len(tracked) != expected:
         logger.warning(
-            "tracked driver count is %d, expected 22 — team_names: %s",
-            len(tracked), sorted({d.get("team_name") for d in tracked}),
+            "tracked driver count is %d, expected %d — team_names: %s",
+            len(tracked), expected, sorted({d.get("team_name") for d in tracked}),
         )
 
     # --- write phase: unchanged logic and logging, in the existing order ---

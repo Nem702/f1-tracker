@@ -7,7 +7,7 @@ import { TeamMark } from "./TeamMark";
 import { ChartCard } from "./ChartCard";
 import { DataTable, type TableSpec } from "./DataTable";
 import { Reveal } from "./Reveal";
-import { teamSlugFromName } from "../teams";
+import { teamCode, teamSlugFromName } from "../teams";
 
 /** Leader gets null (renders as the em dash); everyone else their points
  *  deficit, minus-signed. Rows arrive position-sorted from the backend. */
@@ -78,7 +78,7 @@ export function Standings({ season, seasonLoading }: Props) {
           const slug = teamSlugFromName(name);
           return (
             <>
-              {slug ? <TeamMark slug={slug} /> : <TeamDot teamName={name} />}
+              {slug ? <TeamMark slug={slug} code={teamCode(slug, name)} /> : <TeamDot teamName={name} />}
               {String(name ?? "—")}
             </>
           );

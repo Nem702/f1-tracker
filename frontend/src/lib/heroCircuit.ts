@@ -84,6 +84,8 @@ const CIRCUIT_ALIASES: Record<string, string> = {
   lusail: "qa-2004",
   losail: "qa-2004",
   yasmarina: "ae-2009",
+  // OpenF1's circuit_short_name for Abu Dhabi, 2023 to 2026
+  yasmarinacircuit: "ae-2009",
 };
 
 /** By `location`. Differs from the circuit name on six rounds — OpenF1 sends
@@ -115,6 +117,8 @@ const LOCATION_ALIASES: Record<string, string> = {
   lasvegas: "us-2023",
   lusail: "qa-2004",
   yasmarina: "ae-2009",
+  // Abu Dhabi's location in OpenF1's 2023-2025 sessions ("Yas Marina" in 2026)
+  yasisland: "ae-2009",
   abudhabi: "ae-2009",
 };
 

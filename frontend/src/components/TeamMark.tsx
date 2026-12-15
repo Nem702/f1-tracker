@@ -6,6 +6,9 @@ import { useMode } from "../hooks/useTheme";
 
 interface Props {
   slug: TeamSlug;
+  /** The season's code when the team raced under an earlier name (teamCode:
+   *  "ALF" for Alfa Romeo); the plate stays the slug's. */
+  code?: string;
 }
 
 /** Typographic team mark: the three-letter code (TEAM_CODES — never
@@ -17,7 +20,7 @@ interface Props {
  *
  *  Always aria-hidden: every placement carries the team name in adjacent
  *  text, so the mark is decorative, not the accessible label. */
-export function TeamMark({ slug }: Props) {
+export function TeamMark({ slug, code }: Props) {
   const mode = useMode();
   const style: CSSProperties = {
     background: BADGE_PLATE[slug],
@@ -26,7 +29,7 @@ export function TeamMark({ slug }: Props) {
   };
   return (
     <span className="team-mark" style={style} aria-hidden="true">
-      {TEAM_CODES[slug]}
+      {code ?? TEAM_CODES[slug]}
     </span>
   );
 }
