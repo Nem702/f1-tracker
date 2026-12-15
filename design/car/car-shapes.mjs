@@ -1,0 +1,169 @@
+// Main shapes of a generic 2026 F1 car, side [x, z] and top [x, y], in millimetres.
+// X runs back from the front axle. Built from the FIA limits in rule-boxes.mjs, curves
+// studied from several real cars. Nothing is traced. `node car-shapes.mjs` runs the checks.
+import * as B from "./rule-boxes.mjs";
+import * as RW from "./rear-wing.mjs";
+const { XR } = B, r = (x) => XR + x;
+
+/** Smooth closed or open curve through points. [x, z, 1] keeps a sharp corner. */
+export function curve(pts, closed = true) {
+  const n = pts.length, seg = closed ? n : n - 1, g = (i) => pts[(i + n) % n], f = (v) => +v.toFixed(1);
+  const sub = (a, b) => [a[0] - b[0], a[1] - b[1]], len = (v) => Math.hypot(...v) || 1;
+  const tan = (i, d) => {
+    const end = !closed && (i === 0 || i === n - 1);
+    if (g(i)[2] || end) { const v = d > 0 ? sub(g(i + 1), g(i)) : sub(g(i), g(i - 1)); return v.map((c) => c / len(v)); }
+    const a = sub(g(i), g(i - 1)), b = sub(g(i + 1), g(i)), la = len(a), lb = len(b);
+    const v = [(a[0] / la) * lb + (b[0] / lb) * la, (a[1] / la) * lb + (b[1] / lb) * la];
+    return v.map((c) => c / len(v));
+  };
+  let d = `M${f(pts[0][0])} ${f(-pts[0][1])}`; const out = [];
+  for (let i = 0; i < seg; i++) {
+    const p = g(i), q = g(i + 1), l = len(sub(q, p)) / 3, t0 = tan(i, 1), t1 = tan((i + 1) % (closed ? n : 1e9), -1);
+    const a = [p[0] + t0[0] * l, p[1] + t0[1] * l], b = [q[0] - t1[0] * l, q[1] - t1[1] * l];
+    d += `C${f(a[0])} ${f(-a[1])} ${f(b[0])} ${f(-b[1])} ${f(q[0])} ${f(-q[1])}`;
+    for (let k = 0; k < 16; k++) { const t = k / 16, u = 1 - t; out.push([0, 1].map((j) => u ** 3 * p[j] + 3 * u * u * t * a[j] + 3 * u * t * t * b[j] + t ** 3 * q[j])); }
+  }
+  if (!closed) out.push(pts[n - 1].slice(0, 2));
+  return { d: d + (closed ? "Z" : ""), pts: out };
+}
+/** Mirror a half outline (y >= 0, front to back) into a full one. */
+export const both = (half) => curve([...half, ...half.slice().reverse().filter((p) => p[1] > 0.01).map(([x, y, c]) => [x, -y, c])]);
+/** A tube of changing thickness along a line of [x, z, half thickness]. */
+export function tube(line) {
+  const a = [], b = [];
+  line.forEach(([x, z, h], i) => {
+    const p = line[Math.max(0, i - 1)], q = line[Math.min(line.length - 1, i + 1)], l = Math.hypot(q[0] - p[0], q[1] - p[1]);
+    const nx = -(q[1] - p[1]) / l, nz = (q[0] - p[0]) / l;
+    const e = i === 0 || i === line.length - 1 ? 1 : 0;
+    a.push([x + nx * h, z + nz * h, e]); b.unshift([x - nx * h, z - nz * h, e]);
+  });
+  return curve([...a, ...b]);
+}
+const move = (pts) => pts.map(([x, z]) => [r(x), z]);
+
+// ---- side view ----------------------------------------------------------------
+export const S = {
+  // nose, chassis and cockpit side, back to the engine
+  body: curve([[-1226, 182], [-1206, 208], [-1168, 224], [-1000, 285], [-700, 393], [-400, 482], [-100, 549], [200, 596], [500, 626], [800, 640], [1080, 642], [1400, 641], [1529, 642, 1], [1556, 656], [1610, 690], [1730, 744], [1880, 764, 1], [1945, 764, 1], [1945, 90, 1], [1080, 90, 1], [1005, 204], [760, 212], [420, 224], [60, 231], [-200, 218], [-560, 184], [-900, 152], [-1110, 139], [-1200, 152]]),
+  bodyCrease: curve([[-1160, 190], [-700, 305], [-200, 432], [300, 500], [800, 522], [1120, 520]], false),
+  cover: curve([[1884, 796], [1900, 880], [1926, 950], [1938, 969, 1], [2100, 968, 1], [2260, 955], [2480, 905], [2740, 822], [2990, 712], [3200, 616], [3342, 548, 1], [3342, 120, 1], [1930, 90, 1], [1930, 640, 1]]),
+  fin: curve([[2200, 958, 1], [2500, 936], [2860, 884], [3190, 828], [3238, 815], [3252, 788], [3322, 574, 1], [3180, 560, 1], [2500, 700, 1]]),
+  airbox: curve([[1886, 806, 1], [1901, 880], [1926, 946, 1], [1948, 884], [1930, 812, 1]]),
+  camera: curve([[1990, 1022], [2004, 1038], [2040, 1044], [2084, 1034], [2104, 1018], [2080, 1006], [2010, 1006]]),
+  camStem: curve([[2022, 1010, 1], [2068, 1010, 1], [2084, 962, 1], [2012, 962, 1]]),
+  headrest: curve([[1776, 700, 1], [1800, 772], [1846, 806], [1900, 826, 1], [1940, 826, 1], [1940, 640, 1], [1776, 640, 1]]),
+  helmet: curve([[1526, 706], [1534, 752], [1566, 792], [1622, 813], [1688, 817], [1746, 799], [1783, 757], [1791, 702], [1770, 640], [1700, 612], [1580, 622]]),
+  visor: curve([[1526, 700, 1], [1531, 744], [1550, 772, 1], [1600, 770], [1662, 752, 1], [1674, 722], [1664, 692, 1], [1590, 690]]),
+  halo: tube([[890, 610, 27], [980, 712, 26], [1075, 800, 26], [1190, 851, 28], [1340, 862, 29], [1500, 843, 30], [1660, 806, 32], [1790, 764, 35], [1900, 716, 38]]),
+  // sidepod: inlet at the front, undercut below, ramp down to the floor at the back
+  pod: curve([[1186, 597, 1], [1330, 597], [1560, 588], [1800, 566], [2050, 526], [2320, 458], [2580, 368], [2820, 262], [3000, 168], [3090, 92, 1], [2700, 78], [2250, 80], [1930, 100], [1700, 152], [1510, 244], [1360, 344], [1230, 410], [1140, 436], [1118, 462], [1130, 520], [1152, 580]]),
+  podShoulder: curve([[1190, 560], [1450, 548], [1750, 512], [2050, 448], [2350, 362], [2650, 250], [2900, 150]], false),
+  inlet: curve([[1176, 586], [1192, 566], [1184, 516], [1162, 462], [1140, 448], [1126, 466], [1134, 516], [1156, 570]]),
+  undercut: curve([[1010, 470, 1], [1180, 480, 1], [1700, 300, 1], [2300, 200, 1], [2300, 74, 1], [1010, 74, 1]]),
+  mirror: curve([[1056, 676], [1080, 700], [1150, 716], [1216, 716, 1], [1224, 650, 1], [1150, 646], [1080, 654]]),
+  mirrorStay: curve([[1096, 660, 1], [1128, 660, 1], [1150, 600, 1], [1106, 600, 1]]),
+  splitter: curve([[440, 12, 1], [470, 30, 1], [1110, 62, 1], [1110, 0, 1], [470, 0, 1]]),
+  keel: curve([[640, 216, 1], [1100, 200, 1], [1100, 40, 1], [720, 34, 1], [680, 120]]),
+  underfloor: curve([[1080, 52, 1], [3050, 52, 1], [2950, 2, 1], [470, 2, 1]]),
+  floorEdge: curve([[1102, 52, 1], [1112, 74, 1], [3058, 74, 1], [3064, 52, 1], [1500, 51, 1]]),
+  floorBoard: curve([[668, 92], [666, 250, 1], [672, 338], [694, 358], [860, 360], [1040, 342], [1180, 268], [1316, 184], [1334, 160], [1338, 84, 1], [690, 78, 1]]),
+  frontWing: curve([[-1248, 94], [-1234, 106], [-1100, 130], [-900, 165, 1], [-900, 104, 1], [-1100, 84], [-1236, 83]]),
+  pylon: curve([[-1120, 150, 1], [-1010, 170, 1], [-980, 110, 1], [-1090, 104, 1]]),
+  endplate: curve([[-1010, 84, 1], [-1026, 150], [-1012, 214], [-940, 276], [-820, 334], [-700, 360], [-590, 368], [-476, 360, 1], [-462, 290], [-432, 190], [-376, 84, 1]]),
+  diveplane: curve([[-850, 246], [-790, 300], [-690, 322], [-566, 318, 1], [-556, 286, 1], [-680, 284], [-770, 250], [-800, 216]]),
+  footplate: curve([[-1004, 84, 1], [-960, 118], [-700, 128], [-396, 112, 1], [-374, 77, 1], [-980, 77, 1]]),
+  tail: curve([[3440, 478, 1], [3600, 470], [3740, 428], [3856, 376], [3960, 362], [4118, 360, 1], [4118, 206, 1], [3900, 194], [3640, 172], [3440, 150, 1]]),
+  exhaust: curve([[3300, 502, 1], [3790, 502, 1], [3798, 446], [3790, 390, 1], [3300, 390, 1]]),
+  diffuser: curve([[2980, 168], [3050, 175], [3200, 188], [3400, 212], [3560, 232], [3700, 248, 1], [3700, 98, 1], [3560, 62], [3460, 44, 1], [2980, 44, 1]]),
+  rearPylon: { pts: move(RW.PYLON) },
+  rearEndplate: { pts: move(RW.ENDPLATE) },
+  coverEdge: curve([[1880, 764, 1], [1886, 800], [1900, 880], [1926, 950], [1938, 969, 1], [2100, 968, 1], [2260, 955], [2480, 905], [2740, 822], [2990, 712], [3200, 616], [3342, 548]], false),
+  wingPod: { pts: move([[195, 914], [204, 933], [234, 949], [284, 955], [338, 947], [390, 929], [424, 913], [425, 903], [390, 894], [338, 885], [284, 880], [232, 884], [204, 896]]) },
+};
+// ---- top view (half outlines mirrored) ------------------------------------------
+export const T = {
+  floor: both([[440, 0], [446, 46], [560, 84], [850, 178], [1104, 268, 1], [1104, 736, 1], [1126, 764, 1], [1260, 760], [1900, 742], [2700, 712], [3040, 698, 1], [3062, 680, 1], [3062, 399, 1], [3110, 388], [3230, 363], [3694, 362, 1], [3694, 0]]),
+  body: both([[-1226, 0], [-1220, 52], [-1186, 98], [-1120, 112], [-700, 124], [-150, 148], [200, 172], [550, 202], [865, 240], [1005, 256], [1200, 290], [1480, 332], [1700, 340], [1900, 300], [2100, 226], [2300, 160], [2400, 0, 1]]),
+  pods: both([[1120, 0, 1], [1126, 300, 1], [1132, 540, 1], [1154, 606], [1216, 644], [1340, 658], [1600, 658], [1880, 634], [2150, 572], [2400, 482], [2650, 388], [2900, 304], [3120, 238], [3346, 196, 1], [3346, 0, 1]]),
+  podInlet: curve([[1112, 320, 1], [1122, 544], [1142, 602], [1172, 626], [1190, 596], [1174, 520], [1164, 320, 1]]),
+  podCrease: curve([[1196, 600], [1500, 606], [1850, 572], [2150, 486], [2450, 366], [2800, 250], [3300, 160]], false),
+  cover: both([[1886, 0], [1890, 100], [1920, 148], [2040, 178], [2250, 190], [2600, 172], [2950, 132], [3342, 96, 1], [3342, 0, 1]]),
+  spine: both([[1930, 0], [1950, 56], [2060, 64], [2400, 34], [2700, 13], [3240, 10, 1], [3240, 0]]),
+  airbox: curve([[1887, 0], [1896, -76], [1918, -112, 1], [1940, -60], [1946, 0], [1940, 60], [1918, 112, 1], [1896, 76]]),
+  cockpit: both([[1120, 0], [1140, 120], [1220, 196], [1400, 232], [1640, 236], [1800, 212], [1862, 130], [1870, 0]]),
+  headrest: ((o, n) => curve([...o, ...o.slice(0, -1).reverse().map(([x, y, c]) => [x, -y, c]), ...n.map(([x, y, c]) => [x, -y, c]), ...n.slice(0, -1).reverse()]))(
+    [[1500, 234, 1], [1640, 236], [1800, 212], [1858, 130], [1870, 0]], [[1500, 178, 1], [1640, 172], [1740, 150], [1800, 90], [1812, 0]]),
+  helmet: both([[1524, 0], [1534, 58], [1580, 104], [1650, 120], [1720, 110], [1774, 66], [1791, 0]]),
+  haloBar: tube([[896, 0, 22], [1000, 0, 21], [1120, 0, 24], [1180, 0, 34]]),
+  halo: tube([[1880, 258, 18], [1780, 278, 32], [1640, 284, 30], [1460, 272, 27], [1300, 222, 26], [1200, 136, 27], [1164, 0, 28], [1200, -136, 27], [1300, -222, 26], [1460, -272, 27], [1640, -284, 30], [1780, -278, 32], [1880, -258, 18]]),
+  wheel: both([[1262, 0], [1262, 100], [1272, 140], [1300, 140], [1306, 100], [1300, 0]]),
+  camera: tube([[2036, -98, 15], [2036, -60, 24], [2036, 0, 28], [2036, 60, 24], [2036, 98, 15]]),
+  mirror: curve([[1062, 484, 1], [1076, 474, 1], [1142, 474, 1], [1152, 486, 1], [1220, 664, 1], [1214, 677, 1], [1150, 677, 1], [1134, 660, 1]]),
+  board: curve([[654, 804, 1], [656, 886, 1], [822, 887, 1], [1346, 748, 1], [1346, 714, 1], [1060, 757], [752, 803]]),
+  frontWing: both([[-1246, 0], [-1244, 90], [-1170, 290], [-1080, 520], [-1034, 640], [-1030, 674, 1], [-484, 674, 1], [-484, 446, 1], [-560, 322], [-704, 80], [-756, 0]]),
+  footplate: curve([[-1034, 640, 1], [-996, 730], [-948, 860], [-926, 898, 1], [-372, 898, 1], [-384, 800], [-398, 700], [-404, 640, 1]]),
+  endplate: curve([[-1030, 655, 1], [-480, 661, 1], [-440, 677, 1], [-1026, 671, 1]]),
+  diveplane: curve([[-860, 676, 1], [-800, 780], [-700, 850], [-566, 872, 1], [-556, 676, 1]]),
+  tail: both([[3330, 0, 1], [3330, 122, 1], [3440, 124], [3640, 110], [3900, 84], [4112, 58, 1], [4118, 0, 1]]),
+  rearWing: both([[3572, 0], [3572, 535, 1], [4022, 535, 1], [4022, 0]]),
+  rearEndplate: curve([[3552, 560, 1], [3570, 538, 1], [4146, 538, 1], [4146, 574, 1], [3570, 574, 1]]),
+};
+export const FLAPS = { // dividing lines between the wing elements, top view, one half
+  front: [[[-1010, 0], [-980, 130], [-890, 340], [-815, 540], [-790, 655]], [[-870, 0], [-836, 110], [-720, 310], [-650, 500], [-632, 655]]].map((c) => curve(c, false)),
+  rear: [3829, 3934],
+};
+
+// ---- checks --------------------------------------------------------------------
+export function checks() {
+  const rows = [], half = (p) => p.map(([x, y]) => [x, Math.abs(y)]);
+  const stay = (name, shape, boxes) => {
+    const bad = shape.pts.filter((p) => !boxes.some((b) => RW.inside(b, p, 1)));
+    rows.push({ name: `${name} inside the limit`, ok: !bad.length, detail: bad.slice(0, 4).map((p) => p.map(Math.round).join(",")).join(" | ") });
+  };
+  const cover = (name, shapes, min) => {
+    const bad = min.filter((p) => !shapes.some((s) => RW.inside(s.pts, p, 1)));
+    rows.push({ name: `${name} covers the minimum`, ok: !bad.length, detail: bad.map((p) => p.map(Math.round).join(",")).join(" | ") });
+  };
+  const D = B.SIDE, U = B.TOP, flip = (s) => ({ pts: half(s.pts) });
+  stay("side: nose and chassis", S.body, [D.body]);
+  stay("side: engine cover", S.cover, [D.engineCover, D.body, D.fin]);
+  stay("side: fin", S.fin, [D.fin, D.engineCover]);
+  stay("side: sidepod", S.pod, [D.sidepod]);
+  stay("side: mirror", S.mirror, [D.mirror]);
+  stay("side: floor board", S.floorBoard, [D.floorBoard]);
+  stay("side: floor edge", S.floorEdge, [D.floorEdge]);
+  stay("side: front wing", S.frontWing, [D.frontWing]);
+  stay("side: front endplate", S.endplate, [D.frontEndplate]);
+  stay("side: front footplate", S.footplate, [D.frontEndplate]);
+  stay("side: tail", S.tail, [D.tail]);
+  cover("side: front endplate", [S.endplate, S.footplate], B.SIDE_MIN.frontEndplate);
+  cover("side: floor board", [S.floorBoard], B.SIDE_MIN.floorBoard);
+  stay("top: nose and chassis", flip(T.body), [U.body, U.sidepodAndEngineCover]);
+  stay("top: sidepods", flip(T.pods), [U.sidepodAndEngineCover, U.body]);
+  stay("top: floor", flip(T.floor), [U.floor]);
+  stay("top: floor board", T.board, [U.floorBoard]);
+  stay("top: mirror", T.mirror, [U.mirror]);
+  stay("top: front wing", flip(T.frontWing), [U.frontWing]);
+  stay("top: front footplate", T.footplate, [U.frontFootplate]);
+  stay("top: front endplate", T.endplate, [U.frontEndplate]);
+  stay("top: tail", flip(T.tail), [U.tail]);
+  stay("top: rear wing", flip(T.rearWing), [U.rearWing]);
+  stay("top: rear endplate", T.rearEndplate, [U.rearEndplate]);
+  cover("top: nose", [T.body], B.TOP_MIN.nose);
+  cover("top: chassis", [T.body], B.TOP_MIN.chassis);
+  cover("top: floor", [T.floor], B.TOP_MIN.floor);
+  cover("top: front endplate", [T.footplate], B.TOP_MIN.frontEndplate);
+  const tall = S.helmet.pts.filter(([x, z]) => z > B.helmetMaxZ(x));
+  rows.push({ name: "helmet below the roll hoop line", ok: !tall.length, detail: tall.map((p) => p.map(Math.round)).join(" | ") });
+  const back = Math.max(...S.helmet.pts.map((p) => p[0]));
+  rows.push({ name: "helmet back edge in its range", ok: back >= B.HELMET_REAR[0] && back <= B.HELMET_REAR[1], detail: back.toFixed(0) });
+  rows.push({ name: "halo starts at its fixing point", ok: RW.inside(S.halo.pts, B.HALO_FRONT, 2), detail: B.HALO_FRONT.join(",") });
+  rows.push({ name: "roll hoop reaches its required height", ok: RW.inside(S.cover.pts, B.ROLL_TOP, 2), detail: B.ROLL_TOP.join(",") });
+  return [...rows, ...RW.checks().rows.map((x) => ({ ...x, name: `rear wing: ${x.name}` }))];
+}
+if (process.argv[1]?.endsWith("car-shapes.mjs")) {
+  const c = checks();
+  for (const x of c) console.log(x.ok ? "ok  " : "FAIL", x.name, x.ok ? "" : `· ${x.detail}`);
+  console.log(`${c.filter((x) => x.ok).length} of ${c.length} pass`);
+  if (c.some((x) => !x.ok)) process.exitCode = 1;
+}
