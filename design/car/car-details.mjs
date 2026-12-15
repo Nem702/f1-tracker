@@ -84,6 +84,15 @@ export const side = {
     + bolts([[3626, 866], [3730, 866], [3840, 866], [3960, 866], [4090, 866], [3566, 792], [3566, 742], [3806, 303], [3822, 290]], 3.6),
 };
 
+// Front brake duct parts, [distance behind the axle, distance from the tyre's inner face].
+// Sizes: C3.14.4, C3.16.6 and C3.16.7 (Issue 21). Shape studied from photos of the Aston Martin and Racing Bulls.
+export const DUCT = {
+  scoop: [[-198, -30, 1], [-206, -58], [-190, -84], [-150, -88], [-80, -72], [20, -50], [96, -44], [172, -62, 1], [186, -30, 1], [0, -26, 1]],
+  inlet: [[-195, -34, 1], [-202, -58], [-188, -81, 1], [-176, -81, 1], [-188, -58], [-183, -34, 1]],
+  fence: [[-232, -22, 1], [-226, -30, 1], [-60, -34], [120, -32], [236, -18, 1], [234, -10, 1], [120, -24], [-60, -26]],
+  outlet: [[160, -56, 1], [172, -62, 1], [186, -30, 1], [172, -32, 1]],
+};
+
 // ---- top view -------------------------------------------------------------------------
 const twice = (s) => `${s}<g transform="scale(1 -1)">${s}</g>`;
 const tl = (pts, c) => line(pts.map(([x, y]) => [x, -y]), c); // keep +y down, drawn half is +y
@@ -103,9 +112,19 @@ export const top = {
     + link([3150, 205], [3290, 562], 11, 10, "arm lo")
     + link([3060, 210], [3380, 560], 20, 15) + link([3540, 90], [3420, 560], 18, 14) + link([3220, 200], [3400, 520], 12, 11)),
   duct: (x, y) => `<rect class="carbon" x="${x - 160}" y="${y - 46}" width="320" height="50" rx="16"/>` + ln(`M${x - 150} ${y - 16}H${x + 150}`) + `<path class="slit" d="M${x - 136} ${y - 40}h70l-12 16h-58z"/>` + R(4, (i) => ln(`M${x + 10 + i * 32} ${y - 40}v18`)),
+  // Front brake duct, seen from above: the drum reaches into the wheel, an upright fence
+  // stands between wheel and suspension, with the inlet at the front and the outlet behind.
+  // x is the axle, y the tyre's inner face.
+  frontDuct: (x, y) => {
+    const m = (pts) => curve(pts.map(([a, b, c]) => [x + a, -(y + b), c])).d;
+    return `<path class="carbon" d="${m([[-176, 4, 1], [-168, -16], [-120, -24], [120, -24], [176, -16], [190, 4, 1]])}"/>`
+      + `<path class="carbon" d="${m(DUCT.scoop)}"/><path class="slit" d="${m(DUCT.inlet)}"/>` + ln(`M${x - 140} ${y - 62}C${x - 80} ${y - 56} ${x} ${y - 42} ${x + 130} ${y - 44}`)
+      + `<path class="vane" d="${m(DUCT.fence)}"/>` + `<path class="slit" d="${m(DUCT.outlet)}"/>`
+      + R(5, (i) => ln(`M${x - 96 + i * 34} ${y - 20}v15`));
+  },
   frontWing: twice(
     "" + tl([[-1226, 60], [-1150, 290], [-1060, 520], [-1012, 655]])
-    + tl([[-700, 132], [-580, 322], [-506, 446], [-506, 650]])
+    + tl([[-700, 132], [-590, 322], [-518, 446], [-518, 650]])
     + R(2, (i) => { const y = 310 + i * 190, x = -900 + i * 90; return `<path class="vane" d="M${x} ${y - 5}L${x + 210} ${y - 3}L${x + 222} ${y + 4}L${x} ${y + 5}Z"/>`; })
     + `<path class="carbon" d="${curve([[-1090, -112, 1], [-960, -116, 1], [-952, -138, 1], [-1080, -138, 1]]).d}"/>`
     + tb([[-1130, 300], [-1060, 480], [-900, 300], [-816, 480], [-740, 300], [-620, 480]], 3.4)),
@@ -139,11 +158,12 @@ export const top = {
   rearWing: twice(tl([[3590, 0], [3590, 530]]) + tl([[3846, 0], [3846, 530]]) + tl([[3950, 0], [3950, 530]]) + tl([[4010, 0], [4010, 530]]) + tb([[3610, 480], [3610, 300], [3610, 120], [3800, 500], [3990, 500]], 3.4)
     + `<rect class="carbon" x="3600" y="62" width="220" height="16" rx="7"/>`) + `<rect class="vane" x="3800" y="-9" width="180" height="18" rx="7"/>`,
   rearEndplate: twice(ln("M3590 548H4140M3590 562H4140") + `<g class="lt">${R(1, () => `<rect x="4122" y="543" width="14" height="26" rx="2"/>`)}</g>`),
-  tyre: (x, y, w) => `<rect x="${x - 352}" y="${y}" width="704" height="44" rx="22" fill="url(#sideWall)"/><rect x="${x - 352}" y="${y + w - 44}" width="704" height="44" rx="22" fill="url(#sideWall)"/>` + ln(`M${x - 346} ${y + 60}H${x + 346}M${x - 346} ${y + w - 60}H${x + 346}`, "ln f"),
+  tyre: (x, y, w) => `<rect x="${x - 338}" y="${y}" width="676" height="44" rx="22" fill="url(#sideWall)"/><rect x="${x - 338}" y="${y + w - 44}" width="676" height="44" rx="22" fill="url(#sideWall)"/>` + ln(`M${x - 346} ${y + 60}H${x + 346}M${x - 346} ${y + w - 60}H${x + 346}`, "ln f"),
 };
 
 // ---- checks ----------------------------------------------------------------------------
 export function detailChecks() {
+  const size = (p, k) => Math.max(...p.map((q) => q[k])) - Math.min(...p.map((q) => q[k]));
   const all = (name, shapes, box) => { const bad = shapes.flatMap((s) => s.pts).filter((p) => !inside(box, p, 1)); return { name, ok: !bad.length, detail: bad.slice(0, 3).map((p) => p.map(Math.round)).join(" | ") }; };
   return [
     all("side: cooling slots in the aperture zone", slotsSide, APERTURE.side),
@@ -152,6 +172,8 @@ export function detailChecks() {
     all("top: nose camera in its box", [camTop], [[-450, 120], [-150, 133], [-150, 330], [-450, 330]]),
     all("side: raised floor below its limit", [floorRise], [[1100, 50], [1100, 125], [1437, 125], [1775, 75], [1775, 50]]),
     all("side: floor corner below its limit", [floorCorner], [[2575, 50], [2575, 85], [3065, 85], [3065, 50]]),
+    { name: "front brake inlet fits its 50 x 125 mm box", ok: size(DUCT.inlet, 0) <= 50 && size(DUCT.inlet, 1) <= 125, detail: "" },
+    { name: "front brake outlet is behind 100 mm, in 75 x 125 mm", ok: Math.min(...DUCT.outlet.map((p) => p[0])) > 100 && size(DUCT.outlet, 0) <= 75, detail: "" },
     { name: "floor board has at most three sections", ok: boardSide.length <= 3, detail: "" },
   ];
 }
