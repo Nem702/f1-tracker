@@ -97,6 +97,17 @@ test("every selectable race resolves to the right circuit", () => {
   }
 });
 
+test("earlier seasons' names resolve too (OpenF1 2023-2025)", () => {
+  // Abu Dhabi's location was "Yas Island" before 2026.
+  assert.equal(
+    circuitForRace(race("Yas Marina Circuit", "Yas Island", "United Arab Emirates"))?.id,
+    "ae-2009",
+  );
+  assert.equal(circuitForRace(race(null, "Yas Island", null))?.id, "ae-2009");
+  // Off the 2026 calendar, so no outline: the replay hides.
+  assert.equal(circuitForRace(race("Imola", "Imola", "Italy")), null);
+});
+
 test("each tier resolves on its own, so a missing field still joins", () => {
   // circuit_short_name alone
   assert.equal(circuitForRace(race("Hungaroring", null, null))?.id, "hu-1986");

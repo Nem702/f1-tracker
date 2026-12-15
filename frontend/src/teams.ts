@@ -82,20 +82,65 @@ export const TEAM_CODES: Record<TeamSlug, string> = {
  *  the team accent — see theme.ts's palette seeds: LEC rosso, RUS teal,
  *  NOR papaya, VER blue). Every other driver of the team takes slot 1.
  *  Membership of the duo is data-driven (first two by driver_number); this
- *  only decides which of the two wears which validated color. */
-const SLOT0_ACRONYM: Record<TeamSlug, string> = {
-  ferrari: "LEC",
-  mercedes: "RUS",
-  mclaren: "NOR",
-  redbull: "VER",
-  astonmartin: "ALO",
-  williams: "ALB",
-  audi: "HUL",
-  alpine: "GAS",
-  haas: "OCO",
-  racingbulls: "LAW",
-  cadillac: "PER",
+ *  only decides which of the two wears which validated color.
+ *
+ *  A list, in order of preference: the first acronym present in a group of
+ *  the team's drivers (a season's roster, or one race's pair) leads it. The
+ *  later entries are for seasons or races without the first — 2023-24 Haas
+ *  (HUL, MAG), 2023-24 Alfa Romeo/Sauber (BOT, ZHO), AlphaTauri/RB races
+ *  without LAW (TSU). A group with none of them has no slot-0 driver;
+ *  tintForPair still keeps the two colors apart. */
+const SLOT0_ACRONYMS: Record<TeamSlug, readonly string[]> = {
+  ferrari: ["LEC"],
+  mercedes: ["RUS"],
+  mclaren: ["NOR"],
+  redbull: ["VER"],
+  astonmartin: ["ALO"],
+  williams: ["ALB"],
+  audi: ["HUL", "BOT"],
+  alpine: ["GAS"],
+  haas: ["OCO", "HUL"],
+  racingbulls: ["LAW", "TSU"],
+  cadillac: ["PER"],
 };
+
+/** The slot-0 acronym among these drivers of one team, if any. */
+function leadAcronym(slug: TeamSlug, drivers: Driver[]): string | undefined {
+  const present = new Set(drivers.map((d) => d.name_acronym));
+  return SLOT0_ACRONYMS[slug].find((a) => present.has(a));
+}
+
+/** Earlier names of today's teams, for seasons before 2026. A team keeps
+ *  its slug (chip order, colours) through a rename; only the name and the
+ *  mark's code follow the season. Matched on both vocabularies: OpenF1
+ *  says "Kick Sauber" and "RB", Jolpica "Sauber" and "RB F1 Team". "RB"
+ *  and "RB F1 Team" keep Racing Bulls' code (BUL): it is the same team
+ *  under its short name, and the code must not start like Red Bull's RBR. */
+interface TeamEra {
+  name: string;
+  code: string;
+}
+
+function teamEra(teamName: string | null): TeamEra | null {
+  if (!teamName) return null;
+  const lower = teamName.trim().toLowerCase();
+  if (lower.includes("alfa romeo")) return { name: "Alfa Romeo", code: "ALF" };
+  if (lower.includes("sauber")) return { name: "Sauber", code: "SAU" };
+  if (lower.includes("alphatauri")) return { name: "AlphaTauri", code: "ATR" };
+  if (lower === "rb") return { name: "RB", code: "BUL" };
+  return null;
+}
+
+/** The team's name as it raced under this team_name/constructor_name:
+ *  "Alfa Romeo" in 2023, "Audi" in 2026. */
+export function teamDisplayName(slug: TeamSlug, teamName: string | null): string {
+  return teamEra(teamName)?.name ?? TEAM_NAMES[slug];
+}
+
+/** The mark's three-letter code under this team_name/constructor_name. */
+export function teamCode(slug: TeamSlug, teamName: string | null): string {
+  return teamEra(teamName)?.code ?? TEAM_CODES[slug];
+}
 
 export interface DriverRef {
   number: number;
@@ -110,7 +155,10 @@ export type DriverPair = [DriverRef, DriverRef];
 
 export interface TeamRoster {
   slug: TeamSlug;
+  /** The team's name in the season the drivers come from (teamDisplayName). */
   name: string;
+  /** The mark's code in that season (teamCode). */
+  code: string;
   /** All tracked drivers of the team, by driver_number (H2H offers all). */
   drivers: DriverRef[];
   /** The pair a team chip selects: the team's two drivers in the selected
@@ -135,13 +183,22 @@ export interface TeamRoster {
  *  still truthy, so it renders as the wrong team's colour rather than as an
  *  error. Keep both patterns specific, keep them above Red Bull, and keep
  *  Red Bull's test the exact two-word form. scripts/teams.test.ts guards
- *  this in both directions. */
+ *  this in both directions.
+ *
+ *  EARLIER NAMES (2023-2025) resolve to today's slug: AlphaTauri and RB
+ *  (OpenF1's whole 2024 name, matched exactly, never as a substring) are
+ *  Racing Bulls; Alfa Romeo and (Kick) Sauber are Audi. See teamEra for
+ *  the names and codes shown for them. */
 export function teamSlugFromName(teamName: string | null): TeamSlug | null {
   if (!teamName) return null;
-  const lower = teamName.toLowerCase();
+  const lower = teamName.trim().toLowerCase();
   // Racing Bulls, both vocabularies, BEFORE any Red Bull test. See above.
   if (lower.includes("racing bulls")) return "racingbulls";
   if (lower.includes("rb f1")) return "racingbulls";
+  if (lower === "rb") return "racingbulls";
+  if (lower.includes("alphatauri")) return "racingbulls";
+  if (lower.includes("alfa romeo")) return "audi";
+  if (lower.includes("sauber")) return "audi";
   if (lower.includes("red bull")) return "redbull";
   if (lower.includes("ferrari")) return "ferrari";
   if (lower.includes("mercedes")) return "mercedes";
@@ -189,15 +246,21 @@ export function raceEntrants(
   return entrants;
 }
 
-function toRef(d: Driver, slug: TeamSlug): DriverRef {
+function toRef(d: Driver, slug: TeamSlug, lead: string | undefined): DriverRef {
   return {
     number: d.driver_number,
     acronym: d.name_acronym ?? d.name.slice(0, 3).toUpperCase(),
     lastName: lastNameFrom(d.name),
     fullName: d.name,
     teamSlug: slug,
-    slot: d.name_acronym === SLOT0_ACRONYM[slug] ? 0 : 1,
+    slot: lead !== undefined && d.name_acronym === lead ? 0 : 1,
   };
+}
+
+/** Refs for one group of a team's drivers, slot 0 for the group's lead. */
+function toRefs(rows: Driver[], slug: TeamSlug): DriverRef[] {
+  const lead = leadAcronym(slug, rows);
+  return rows.map((d) => toRef(d, slug, lead));
 }
 
 /** First two by driver_number, slot-0 driver first. */
@@ -239,16 +302,23 @@ export function buildRosters(
       (a, b) => a.driver_number - b.driver_number,
     );
     if (rows.length < 2) continue;
-    const refs = rows.map((d) => toRef(d, slug));
+    const refs = toRefs(rows, slug);
 
     const raceRows = (entrants?.get(slug) ?? [])
       .map((n) => byNumber.get(n))
       .filter((d): d is Driver => d !== undefined);
-    const duo = raceRows.length >= 2
-      ? duoOf(raceRows.map((d) => toRef(d, slug)))
-      : duoOf(refs);
+    const duo = raceRows.length >= 2 ? duoOf(toRefs(raceRows, slug)) : duoOf(refs);
 
-    rosters.push({ slug, name: TEAM_NAMES[slug], drivers: refs, duo });
+    // One season's rows share a team_name (OpenF1 doesn't rename a team
+    // mid-season), so the first row names the team for the whole roster.
+    const teamName = rows[0].team_name;
+    rosters.push({
+      slug,
+      name: teamDisplayName(slug, teamName),
+      code: teamCode(slug, teamName),
+      drivers: refs,
+      duo,
+    });
   }
   return rosters;
 }

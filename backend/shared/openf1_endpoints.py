@@ -35,7 +35,10 @@ def get_drivers(session_key: int) -> list[dict]:
     return data or []
 
 
-# Teams whose full driver lineup we persist: the full 2026 grid. Matched as
+# Teams whose full driver lineup we persist: the full 2026 grid, plus the
+# earlier names of two of its teams so 2023-2025 backfills keep the whole
+# grid (Audi was "Alfa Romeo" in 2023 and "Kick Sauber" in 2024-25; Racing
+# Bulls was "AlphaTauri" in 2023 and "RB" in 2024). Matched as
 # case-insensitive substrings of the roster's team_name, which absorbs
 # season-to-season naming drift ("Red Bull Racing", "Scuderia Ferrari", plain
 # "Mercedes", ...).
@@ -58,7 +61,19 @@ TRACKED_TEAMS = (
     "haas",
     "racing bulls",
     "cadillac",
+    "alfa romeo",
+    "sauber",
+    "alphatauri",
 )
+
+# Names matched whole, never as substrings: OpenF1 called Racing Bulls just
+# "RB" in 2024, and a bare "rb" substring would admit anything containing it.
+TRACKED_TEAMS_EXACT = ("rb",)
+
+
+def is_tracked_team(team_name: str | None) -> bool:
+    team = (team_name or "").strip().lower()
+    return team in TRACKED_TEAMS_EXACT or any(t in team for t in TRACKED_TEAMS)
 
 
 def get_tracked_drivers(session_key: int) -> list[dict]:
@@ -68,11 +83,14 @@ def get_tracked_drivers(session_key: int) -> list[dict]:
     name_acronym and team_name."""
     drivers = get_drivers(session_key)
 
-    tracked = []
-    for d in drivers:
-        team = (d.get("team_name") or "").lower()
-        if any(t in team for t in TRACKED_TEAMS):
-            tracked.append(d)
+    tracked = [d for d in drivers if is_tracked_team(d.get("team_name"))]
+
+    untracked = sorted({d.get("team_name") or "?" for d in drivers if d not in tracked})
+    if untracked:
+        logger.warning(
+            "untracked teams in session_key=%s, their drivers are skipped: %s",
+            session_key, untracked,
+        )
 
     if not tracked:
         logger.warning(

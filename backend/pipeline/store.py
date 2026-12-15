@@ -45,7 +45,13 @@ def upsert_driver(conn, session, driver_number, name, team_name, name_acronym):
 
     Within a season the newest race wins: as_of is the race's start, and an
     older race (catch-up runs after the latest one) never overwrites a row
-    written from a newer one."""
+    written from a newer one.
+
+    `drivers` follows the same rule across seasons: a backfill of an older
+    season inserts car numbers it hasn't seen but never overwrites one that
+    driver_seasons already holds for a later season or a later race (car #1
+    was Verstappen in 2023-25 and Norris in 2026). The year test also covers
+    driver_seasons rows with no as_of."""
     year = session["year"]
     as_of = session["date_start"]
     with conn.cursor() as cur:
@@ -57,8 +63,13 @@ def upsert_driver(conn, session, driver_number, name, team_name, name_acronym):
                 name = EXCLUDED.name,
                 team_name = EXCLUDED.team_name,
                 name_acronym = EXCLUDED.name_acronym
+            WHERE NOT EXISTS (
+                SELECT 1 FROM driver_seasons ds
+                WHERE ds.driver_number = EXCLUDED.driver_number
+                  AND (ds.year > %s OR ds.as_of > %s)
+            )
             """,
-            (driver_number, name, team_name, name_acronym),
+            (driver_number, name, team_name, name_acronym, year, as_of),
         )
         cur.execute(
             """
