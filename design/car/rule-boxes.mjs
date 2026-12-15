@@ -1,5 +1,7 @@
 // FIA limits used to block out the whole car, in millimetres.
 // Source: 2026 Technical Regulations, Section C, Issue 20 (5 Aug 2026), Appendix C2.
+// Nose, chassis, front wing, floor board, mirror, sidepod, engine cover, tail and rear
+// endplate were compared with Issue 21 (19 Oct 2026): the same. Floor not compared yet.
 // X runs backwards from the FRONT axle (0). Rear axle = 3400. Z is height above the
 // FIA reference plane. Y is distance from the centre line (mirror it).
 // rear-wing.mjs uses X from the REAR axle instead: add 3400.

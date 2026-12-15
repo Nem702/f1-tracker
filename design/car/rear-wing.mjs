@@ -4,7 +4,7 @@
 // Regulations, Section C, Issue 20 (5 Aug 2026), Appendix C2. Nothing is traced.
 
 const D = Math.PI / 180;
-const bez = (p, t) => {
+export const bez = (p, t) => {
   const u = 1 - t;
   const b = [u * u * u, 3 * u * u * t, 3 * u * t * t, t * t * t];
   const d = [-3 * u * u, 3 * u * u - 6 * u * t, 6 * u * t - 3 * t * t, 3 * t * t];
@@ -39,9 +39,9 @@ export const gap = (a, b) => {
   for (const [x, z] of a) for (const [u, v] of b) m = Math.min(m, Math.hypot(x - u, z - v));
   return m;
 };
-const dense = (c, th) => aerofoil(c, th, { n: 300 }).pts;
+export const dense = (c, th) => aerofoil(c, th, { n: 300 }).pts;
 /** Slide a flap vertically until its slot gap is exactly `want` mm. */
-function setGap(fixed, c, th, want) {
+export function setGap(fixed, c, th, want) {
   let lo = -40, hi = 40;
   for (let i = 0; i < 40; i++) {
     const mid = (lo + hi) / 2;

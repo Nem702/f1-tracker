@@ -1,12 +1,14 @@
 // Draws the whole car, side and top, into whole-car.html. Run: node whole-car.mjs
-// Style "Blueprint inside", outside view only. See-through, moving flaps and details come later.
+// Style "Blueprint inside": Corner / Straight mode moves both wings, See-through opens the windows.
 import { writeFileSync } from "node:fs";
 import { S, T, FLAPS, checks } from "./car-shapes.mjs";
 import { PYLON, ENDPLATE, path, smooth } from "./rear-wing.mjs";
-import { wheel } from "./wheel.mjs";
+import { wheel, frontWheel } from "./wheel.mjs";
+import * as Win from "./windows.mjs";
+import { checks as wingChecks } from "./front-wing.mjs";
 import { WHEEL_Z, WHEEL_RANGE, GROUND_Z } from "./rule-boxes.mjs";
 import { side as DS, top as DT, detailChecks } from "./car-details.mjs";
-const bad = [...checks(), ...detailChecks()].filter((x) => !x.ok);
+const bad = [...checks(), ...detailChecks(), ...wingChecks()].filter((x) => !x.ok);
 for (const a of ["front", "rear"]) if (WHEEL_Z[a] < WHEEL_RANGE[a][0] || WHEEL_Z[a] > WHEEL_RANGE[a][1]) bad.push({ name: `${a} wheel height` });
 if (bad.length) throw new Error("rulebook check failed: " + bad.map((x) => x.name).join(", "));
 
@@ -38,9 +40,9 @@ export const side = () => [
   id("floor-edge", p("carbon", S.floorEdge) + DS.floorEdge),
   id("floor-board", p("dark ns", S.floorBoard) + DS.floorBoard),
   id("rear-wheel", at(3400, WHEEL_Z.rear, wheel())),
-  id("front-wheel", at(0, WHEEL_Z.front, wheel({ R: 352, spokes: 14 }))),
-  id("rear-endplate", rear(`<path class="plate" d="${path(ENDPLATE)}"/>`) + DS.rearEndplate),
-  id("front-endplate", p("carbon", S.footplate) + p("plate", S.endplate) + p("carbon", S.diveplane) + DS.frontEndplate),
+  id("front-wheel", at(0, WHEEL_Z.front, frontWheel())),
+  id("rear-endplate", rear(`<path class="plate" d="${path(ENDPLATE)}"/>`) + DS.rearEndplate + Win.rear()),
+  id("front-endplate", p("carbon", S.footplate) + p("plate", S.endplate) + p("carbon", S.diveplane) + DS.frontEndplate + Win.front()),
 ].join("\n");
 // The approved picture has the rear tyre in front of the endplate: keep that order.
 const order = (svg) => {
@@ -53,7 +55,7 @@ const RAKE = (Math.atan2(GROUND_Z.front - GROUND_Z.rear, 3400) * 180) / Math.PI;
 const stand = (svg) => { const i = svg.indexOf("\n"); return `${svg.slice(0, i)}<g transform="rotate(${-RAKE.toFixed(3)} 0 ${-GROUND_Z.front})">${svg.slice(i)}</g>`; };
 
 const twice = (inner) => `${inner}<g transform="scale(1 -1)">${inner}</g>`;
-const tyre = (x, R, y, w) => `<rect x="${x - R}" y="${y}" width="${2 * R}" height="${w}" rx="46" fill="url(#tyreT)" class="tt"/>${DT.tyre(x, y, w)}${DT.duct(x, y)}<path class="ln" d="M${x - R + 8} ${y + 44}H${x + R - 8}M${x - R + 8} ${y + w - 44}H${x + R - 8}"/>`;
+const tyre = (x, R, y, w, duct) => `<rect x="${x - R}" y="${y}" width="${2 * R}" height="${w}" rx="46" fill="url(#tyreT)" class="tt"/>${DT.tyre(x, y, w)}${duct(x, y)}<path class="ln" d="M${x - R + 8} ${y + 44}H${x + R - 8}M${x - R + 8} ${y + w - 44}H${x + R - 8}"/>`;
 const arm = (pts, w) => `<path d="M${pts.map((q) => q.join(" ")).join("L")}" fill="none" stroke="#8793a1" stroke-width="${w + 5}" stroke-linejoin="round"/><path d="M${pts.map((q) => q.join(" ")).join("L")}" fill="none" stroke="#20252d" stroke-width="${w}" stroke-linejoin="round"/>`;
 const flapLine = (s) => p("cut2", s) + p("ln", s);
 export const top = () => [
@@ -69,7 +71,7 @@ export const top = () => [
   id("halo", p("halo", T.halo) + p("halo", T.haloBar) + DT.halo),
   id("camera", p("carbon", T.camera) + [-34, 0, 34].map((y) => `<circle class="hole" cx="2042" cy="${y}" r="6"/>`).join("")),
   id("mirrors", twice(`<path d="M1110 250L1120 480" class="stay"/>` + p("panelT", T.mirror)) + DT.mirror),
-  id("wheels", twice(tyre(0, 352, 670, 280) + tyre(3400, 355, 575, 375))),
+  id("wheels", twice(tyre(0, 352, 670, 280, DT.frontDuct) + tyre(3400, 355, 575, 375, DT.duct))),
   id("rear-wing", p("carbon", T.rearWing) + FLAPS.rear.map((x) => `<path class="cut2" d="M${x} -535V535"/>`).join("") + DT.rearWing + twice(p("plate", T.rearEndplate)) + DT.rearEndplate + `<path class="panelT" d="M3595 0C3600 -34 3650 -42 3700 -40C3760 -36 3810 -18 3824 0C3810 18 3760 36 3700 40C3650 42 3600 34 3595 0Z"/>`),
 ].join("\n");
 
@@ -89,7 +91,8 @@ ${grad("gPanelT", -720, 720, [[0, "#262c35"], [.3, "#46505d"], [.5, "#697584"], 
 <linearGradient id="w3" x1=".2" x2=".8" y2="1"><stop stop-color="#e6ebf1"/><stop offset=".5" stop-color="#98a3b0"/><stop offset="1" stop-color="#4a535f"/></linearGradient>
 <filter id="b40" color-interpolation-filters="sRGB" x="-20%" y="-60%" width="140%" height="220%"><feGaussianBlur stdDeviation="34"/></filter><filter id="b18" color-interpolation-filters="sRGB" x="-20%" y="-60%" width="140%" height="220%"><feGaussianBlur stdDeviation="16"/></filter>
 <linearGradient id="sideWall" x2="0" y2="1"><stop stop-color="#000" stop-opacity=".0"/><stop offset=".5" stop-color="#000" stop-opacity=".45"/><stop offset="1" stop-color="#000" stop-opacity="0"/></linearGradient>
-<clipPath id="cEnd"><path transform="translate(3400 0)" d="${path(ENDPLATE)}"/></clipPath>${clip("cBody", S.body)}${clip("cCover", S.cover)}${clip("cPod", S.pod)}${clip("cPods", T.pods)}${clip("cBodyT", T.body)}
+<clipPath id="cEnd"><path transform="translate(3400 0)" d="${path(ENDPLATE)}"/></clipPath>${clip("cBody", S.body)}${clip("cCover", S.cover)}${clip("cPod", S.pod)}${clip("cPods", T.pods)}${clip("cBodyT", T.body)}${Win.defs}
+<radialGradient id="gLip" gradientUnits="userSpaceOnUse" cx="0" cy="0" r="224"><stop offset=".7" stop-color="#1a1e24"/><stop offset=".8" stop-color="#39414c"/><stop offset=".9" stop-color="#4c5664"/><stop offset="1" stop-color="#2a3039"/></radialGradient><linearGradient id="gLipL" x1=".2" x2=".8" y2="1"><stop stop-color="#fff" stop-opacity=".2"/><stop offset=".45" stop-color="#fff" stop-opacity="0"/><stop offset="1" stop-color="#000" stop-opacity=".38"/></linearGradient><radialGradient id="gWell" gradientUnits="userSpaceOnUse" cx="0" cy="0" r="158"><stop offset=".4" stop-color="#14171c"/><stop offset="1" stop-color="#050608"/></radialGradient>
 </defs></svg>`;
 export const css = `
 .car svg{display:block;width:100%;height:auto}.car svg *{vector-effect:non-scaling-stroke}.car [data-part=y] *,.car [data-part=x] *{vector-effect:non-scaling-stroke}
@@ -106,22 +109,34 @@ export const css = `
 .slit{fill:#050607;stroke:#98a3b0;stroke-width:.8}.lens{fill:#05070a;stroke:#b4bfcc;stroke-width:.8}.wire{fill:none;stroke:#b4bfcc;stroke-width:1.6}.sensor{fill:#191d23;stroke:#a3adb8;stroke-width:.8}.glint{fill:none;stroke:#f2f6fa;stroke-width:1;opacity:.45}
 .plank{fill:#3a3027;stroke:#8a7a68;stroke-width:.7}.vane{fill:url(#gPlate);stroke:#b4bfcc;stroke-width:.9}.shade{fill:#07080a;opacity:.4}.fd{fill:none;stroke:#dfe6ee;stroke-width:1;opacity:.6}.lt{fill:#ff5a52}
 .arm{fill:url(#gCarbon);stroke:#aab5c1;stroke-width:.9}.arm.lo{fill:#0f1216;stroke:#69737f}.shaft{fill:#59636f;stroke:#b4bfcc;stroke-width:.8}.dark2{fill:#12151a;stroke:#3d454f;stroke-width:.8}.belt{fill:none;stroke:#59636f;stroke-width:4}
-.wheelr{fill:#20252d;stroke:#b4bfcc;stroke-width:1}.screen{fill:#0b1a2a;stroke:#7d8998;stroke-width:.7}.bt2{fill:#8792a0}.glass{fill:#9fb0c2;stroke:#dfe6ee;stroke-width:.7}`.replace(/stroke-width:([\d.]+)/g, "stroke-width:calc(var(--k,1)*$1px)");
+.wheelr{fill:#20252d;stroke:#b4bfcc;stroke-width:1}.screen{fill:#0b1a2a;stroke:#7d8998;stroke-width:.7}.bt2{fill:#8792a0}.glass{fill:#9fb0c2;stroke:#dfe6ee;stroke-width:.7}
+.lip{fill:url(#gLip)}.lipin{fill:none}.lipe{fill:url(#gLipL);stroke:#a3adb8;stroke-width:.9}.well{fill:url(#gWell);stroke:#59626d;stroke-width:.8}
+${Win.css}`.replace(/stroke-width:([\d.]+)/g, "stroke-width:calc(var(--k,1)*$1px)");
 export const svgSide = `<svg viewBox="-1420 -1150 5740 1260" role="img" aria-label="Generic 2026 Formula 1 car from the side, nose on the left"><g id="carSide">${stand(order(side()))}</g></svg>`;
 export const svgTop = `<svg viewBox="-1420 -1040 5740 2080" role="img" aria-label="Generic 2026 Formula 1 car from above, nose on the left"><g id="carTop">${top()}</g></svg>`;
 const close = (ref, box, label) => `<figure class="close"><figcaption>${label}</figcaption><svg viewBox="${box}" role="img" aria-label="${label}, close up"><use href="#${ref}"/></svg></figure>`;
 
-const html = `<!DOCTYPE html>
-<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
-<title>2026 car, in detail</title>
-<meta name="claude:search" content="A generic 2026 Formula 1 car drawn to scale in dark grey, from the side and from above. With panel gaps, cooling slots, suspension and wing elements, and six close-ups.">
-<style>:root{color-scheme:dark}*{box-sizing:border-box;min-width:0}body{margin:0;background:#0a0a0c;color:#fff;font:16px/1.5 Inter,system-ui,sans-serif;overflow-x:clip}
+export const controls = `<div class="bar"><div class="seg" role="group" aria-label="Wing mode"><button id="corner" aria-pressed="true">Corner mode</button><button id="straight" aria-pressed="false">Straight mode</button></div><button id="see" aria-pressed="true">See-through</button></div>`;
+export const pageCss = `:root{color-scheme:dark}*{box-sizing:border-box;min-width:0}body{margin:0;background:#0a0a0c;color:#fff;font:16px/1.5 Inter,system-ui,sans-serif;overflow-x:clip}
 main{max-width:1500px;margin:auto;padding:clamp(20px,3vw,40px) max(12px,2vw) 48px}h1{font-size:clamp(26px,3.4vw,40px);line-height:1.08;font-weight:600;letter-spacing:-.02em;margin:0 0 20px}
 figure{margin:0 0 18px;border-radius:20px;overflow:hidden;border:1px solid rgba(255,255,255,.14);background:radial-gradient(80% 90% at 50% 0%,#232935,#121317)}figcaption{padding:14px 18px 0;color:#d3d8df;font-weight:600}
 h2{font-size:24px;line-height:1.15;font-weight:600;margin:40px 0 14px}main>figure:not(.close){--k:.8;--bt:0}@media(max-width:700px){figure{border-radius:14px}main>figure:not(.close){--k:.38}.close{--k:.75}}
-${css}</style></head><body>${defs}<main class="car"><h1>2026 car, in detail</h1>
-<figure><figcaption>Side</figcaption>${svgSide}</figure><figure><figcaption>Top</figcaption>${svgTop}</figure>
+.bar{position:sticky;top:10px;z-index:3;display:flex;flex-wrap:wrap;gap:8px 12px;margin:0 0 18px;width:fit-content;max-width:100%;padding:6px;border-radius:30px;background:rgba(24,24,28,.94);border:1px solid rgba(255,255,255,.16)}
+button{font:inherit;font-size:15px;color:#fff;cursor:pointer;min-height:44px;border-radius:999px;padding:0 17px;border:0;background:none}.seg{display:flex}.seg [aria-pressed=true]{background:#ffd24a;color:#1a1500;font-weight:650}#see{border:1px solid rgba(255,255,255,.2)}#see[aria-pressed=true]{background:rgba(255,255,255,.16)}button:focus-visible{outline:2px solid #fff;outline-offset:2px}
+@media(max-width:480px){.bar{width:100%;flex-wrap:nowrap;gap:4px}.bar button{font-size:13.5px;padding:0 9px;white-space:nowrap}.seg{flex:1}.seg button{flex:1 0 auto}}@media(prefers-reduced-motion:reduce){*{transition:none!important}}
+${css}`;
+export const page = (title, about, body) => `<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>${title}</title>
+<meta name="claude:search" content="${about}">
+<style>${pageCss}</style></head><body>${defs}<main class="car see" id="car"><h1>${title}</h1>${controls}
+${body}</main><script>{${Win.script}}</script></body></html>`;
+export { close };
+if (process.argv[1]?.endsWith("whole-car.mjs")) {
+  const html = page("2026 car, in detail", "A generic 2026 Formula 1 car drawn to scale in dark grey, from the side and from above, with close-ups. Switch between corner mode and straight mode to move the front and rear wing flaps together, and turn on See-through for blueprint windows into both wings.",
+    `<figure><figcaption>Side</figcaption>${svgSide}</figure><figure><figcaption>Top</figcaption>${svgTop}</figure>
 <h2>Close up, side</h2>${close("carSide", "-1340 -800 2000 920", "Front")}${close("carSide", "560 -1120 1960 1230", "Middle")}${close("carSide", "2180 -1060 2040 1170", "Rear")}
-<h2>Close up, top</h2>${close("carTop", "-1340 -1000 2000 2000", "Front")}${close("carTop", "560 -1000 1960 2000", "Middle")}${close("carTop", "2240 -1000 1960 2000", "Rear")}</main></body></html>`;
-writeFileSync(new URL("./whole-car.html", import.meta.url), html);
-console.log((html.length / 1024) | 0, "KB");
+<h2>Close up, top</h2>${close("carTop", "-1340 -1000 2000 2000", "Front")}${close("carTop", "560 -1000 1960 2000", "Middle")}${close("carTop", "2240 -1000 1960 2000", "Rear")}`);
+  writeFileSync(new URL("./whole-car.html", import.meta.url), html);
+  console.log((html.length / 1024) | 0, "KB");
+}
