@@ -42,6 +42,8 @@ export const SIDE = {
 /** Seen from the side, parts must COVER these. */
 export const SIDE_MIN = {
   frontEndplate: [[-950, 80], [-975, 175], [-625, 350], [-475, 350], [-460, 225], [-400, 80]],
+  // RS-EC, Issue 21: the engine cover must hide all of this, so every car has a tall fin (C3.8.2)
+  engineCover: [[r(-53), 50], [r(-53), 570], [r(-75), 575], [r(-150), 815], [r(-475), 850], [r(-1000), 955], [c(320), 967], [c(320), 50]],
   floorBoard: [[675, 325], [1050, 325], [1300, 160], [1300, 90], [675, 90]],
 };
 /** Parts must stay INSIDE these. Top view, [x, y], one half. */
