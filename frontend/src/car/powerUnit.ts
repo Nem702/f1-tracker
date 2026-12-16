@@ -1,15 +1,15 @@
 // What sits under the engine cover, side view [x, z] in millimetres: battery, electric motor,
-// engine, turbo, exhaust, gearbox, fuel tank, air duct. Drawn by windows.ts. X runs back from the front axle.
-// Rules: Issue 21 (19 Oct 2026). Where the rules give no shape, it's a simplified drawing.
+// engine, turbo, exhaust, fuel tank, air duct. Drawn by windows.ts. X runs back from the front axle.
+// Cooling and fuel lines are in cooling.ts, the gearbox in gearbox.ts. Rules: Issue 21 (19 Oct 2026). Where the rules give no shape, it's a simplified drawing.
 //
 // Parts that touch share a constant from `JOIN`, so moving one moves the other. The checks at the
 // bottom fail if they stop meeting.
 import type { Check, Pt, Shape } from "./types.ts";
-import { S, TAIL_FACE } from "./shapes.ts";
+import { S } from "./shapes.ts";
 import { box, pipe, plate } from "./machined.ts";
-import { clear, joins, on, straight, touch } from "./fit.ts";
+import { clear, enclosed, joins, on, straight, touch } from "./fit.ts";
 import { inside } from "./rearWing.ts";
-import { XC, XR } from "./ruleBoxes.ts";
+import { XC } from "./ruleBoxes.ts";
 
 export const XPU = XC + 360; // front face of the engine. At least 360 behind the cockpit (C2.3.6)
 export const GEARBOX = XPU + 480; // the engine's rear studs (C5.4.17)
@@ -49,7 +49,21 @@ const gear = (z0: number, z1: number) => box(2226, 2254, z0, z1, 2);
 /** Motor gear, middle gear, crankshaft gear. Each runs on the next: 226, 168 and 90 mm up. */
 export const GEARS = [gear(202, 250), gear(134, 202), gear(CRANK_Z - 44, 134)];
 export const SHAFTS = [box(J.motorGears, 2226, MOTOR_Z - 8, MOTOR_Z + 8), box(2254, J.gearsBlock, CRANK_Z - 11, CRANK_Z + 11)];
-export const CRANK = box(J.gearsBlock, J.blockGearbox, CRANK_Z - 11, CRANK_Z + 11);
+
+// ---- inside the block: crankshaft and pistons. The crank pins are a third of a turn apart, so the pistons
+// stand at different heights. The cylinders lean 45 degrees towards us (a 90 degree V), so they look shorter.
+const PIN_R = 26.5, LEAN = Math.SQRT1_2, ROD = 150, CRANKCASE_TOP = 138; // the rods are longer than real ones, to keep the pistons clear of the crankcase
+export const CRANKCASE = box(2300, 2688, 42, CRANKCASE_TOP, 8);
+const THROWS = [20, 140, 260].map((deg) => PIN_R * Math.cos((deg * Math.PI) / 180));
+/** The straight pieces of the crankshaft, between the webs. */
+export const JOURNALS = [J.gearsBlock, ...CYLINDERS.map((x) => x + 23)].map((x, i) => box(x, i < 3 ? CYLINDERS[i] - 23 : J.blockGearbox, CRANK_Z - 11, CRANK_Z + 11));
+export const PINS = CYLINDERS.map((x, i) => box(x - 13, x + 13, CRANK_Z + THROWS[i] - 9, CRANK_Z + THROWS[i] + 9));
+export const WEBS = CYLINDERS.flatMap((x, i) => [x - 23, x + 13].map((a) => box(a, a + 10, CRANK_Z + Math.min(-30, THROWS[i] - 14), CRANK_Z + Math.max(30, THROWS[i] + 14), 3)));
+export const BORES = CYLINDERS.map((x) => box(x - 40, x + 40, CRANKCASE_TOP, J.deck));
+const wrist = (i: number) => CRANK_Z + (THROWS[i] + ROD) * LEAN;
+export const PISTONS = CYLINDERS.map((x, i) => box(x - 38, x + 38, wrist(i) - 16, wrist(i) + 20, 3));
+export const RINGS = CYLINDERS.flatMap((x, i) => [8, 14].map((d): Pt => [x, wrist(i) + d]));
+export const RODS = CYLINDERS.map((x, i) => box(x - 7, x + 7, CRANK_Z + THROWS[i] + 9, wrist(i) - 16));
 
 // ---- battery: sloped front, because it sits under the driver's back. It stands on the chassis floor --
 const SLOPE = 210 / 295, FRONT = 1546, FOOT = 92, ROOF = 356, RIM = 16;
@@ -88,15 +102,14 @@ export const DUCT = pipe([[1870, MOUTH.z, 0, MOUTH.half], [2716, MOUTH.z, 454, 3
 export const FILTER = [2112, 2126, 2228, 2242];
 // ---- fuel tank: ahead of the engine, above the battery (C6.1.2) --------------------------
 export const TANK = plate([[1852, 392, 10], [1944, 716, 50], [2110, 716, 60], [2232, 640, 40], [2232, 392, 10]]);
-// ---- gearbox: bolted to the engine's back face (studs from 25 to 360 mm up, C5.4.17) and to the tail --
-export const GEARBOX_CASE = plate([[GEARBOX, 24], [GEARBOX, 372], [3150, 372, 60], [TAIL_FACE.x, 344], [TAIL_FACE.x, 150], [2776, 24, 60]]);
-export const RIBS = [2940, 3060, 3180];
+/** Clamps where one exhaust part is fixed to the next. */
+export const CLAMPS = [box(2872, 2934, 254, 264, 3), box(J.turbine[1], J.turbine[1] + 8, 304, 396, 3), box(J.merge - 5, J.merge + 5, 152, 264, 3)];
 
 /** Everything above, by name, for the checks. */
 export const PARTS = {
-  block: BLOCK, head: HEAD, camCover: CAM_COVER, plenum: PLENUM, motor: MOTOR, gearcase: GEARCASE, crank: CRANK, battery: BATTERY,
+  block: BLOCK, head: HEAD, camCover: CAM_COVER, plenum: PLENUM, motor: MOTOR, gearcase: GEARCASE, crankcase: CRANKCASE, battery: BATTERY,
   electronics: ELECTRONICS, cable: CABLE, compressor: COMP_CASE, turbine: TURB_CASE, shaft: SHAFT, merge: MERGE, collector: COLLECTOR,
-  tailpipe: TAILPIPE, duct: DUCT, tank: TANK, gearbox: GEARBOX_CASE,
+  tailpipe: TAILPIPE, duct: DUCT, tank: TANK,
 } satisfies Record<string, Shape>;
 
 export function checks(): Check[] {
@@ -111,14 +124,14 @@ export function checks(): Check[] {
     between("fuel tank ahead of the engine", [TANK], XC - 365, XPU),
     { name: "turbo wheels at most 175 mm apart", ok: TURB_WHEEL[0] - COMP_WHEEL[1] <= 175, detail: "" },
     size("compressor wheel size", COMP_WHEEL[2], 100, 110), size("turbine wheel size", TURB_WHEEL[2], 90, 100),
-    { name: "gearbox ends where the tail may begin", ok: TAIL_FACE.x >= XR - 110, detail: String(TAIL_FACE.x) },
 
     touch("electric motor and gears", MOTOR, GEARCASE), touch("gears and engine block", GEARCASE, BLOCK),
     touch("motor gear and middle gear", GEARS[0], GEARS[1]), touch("middle gear and crankshaft gear", GEARS[1], GEARS[2]),
     touch("crankshaft gear and crankshaft", GEARS[2], SHAFTS[1]), touch("motor shaft and motor gear", SHAFTS[0], GEARS[0]),
     touch("engine block and cylinder head", BLOCK, HEAD), touch("cylinder head and cam cover", HEAD, CAM_COVER),
     ...RUNNERS.flatMap((r, i) => [touch(`cam cover and intake pipe ${i + 1}`, CAM_COVER, r), touch(`intake pipe ${i + 1} and intake box`, r, PLENUM)]),
-    touch("engine block and gearbox", BLOCK, GEARBOX_CASE), on("gearbox ends on the tail's front face", GEARBOX_CASE.pts.filter((p) => p[0] > TAIL_FACE.x - 1), S.tail),
+    touch("gearcase shaft and crankshaft", SHAFTS[1], JOURNALS[0]), enclosed("crankshaft: every web and pin", [...WEBS, ...PINS], CRANKCASE), enclosed("pistons: every one", PISTONS, BLOCK),
+    ...CYLINDERS.flatMap((_, i) => [touch(`crank pin ${i + 1} and its webs`, PINS[i], WEBS[i * 2]), touch(`crank pin ${i + 1} and its connecting rod`, PINS[i], RODS[i]), touch(`connecting rod ${i + 1} and its piston`, RODS[i], PISTONS[i]), touch(`crankshaft and web ${i + 1}`, JOURNALS[i], WEBS[i * 2])]),
     touch("battery and cable plug", BATTERY, PLUGS[0]), touch("plug and cable", PLUGS[0], CABLE),
     touch("cable and motor plug", CABLE, PLUGS[1]), touch("motor plug and motor", PLUGS[1], MOTOR),
     touch("compressor and turbo shaft", COMP_CASE, SHAFT), touch("turbo shaft and turbine", SHAFT, TURB_CASE),

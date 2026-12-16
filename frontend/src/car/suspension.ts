@@ -21,11 +21,11 @@ export const ARMS: Record<Axle, Arm[]> = {
     { name: "upper rear leg", from: [404, 150, 524], to: [30, 650, 442], chord: 86, thick: 26 },
   ],
   rear: [
-    { name: "lower front leg", from: [2880, 205, 334], to: [3352, 562, 264], chord: 78, thick: 24, low: true },
+    { name: "lower front leg", from: [2960, 265.5, 322.1], to: [3352, 562, 264], chord: 78, thick: 24, low: true },
     { name: "lower rear leg", from: [3586, 96, 268], to: [3444, 562, 256], chord: 78, thick: 24, low: true },
     { name: "toe link", from: [3150, 180, 342], to: [3262, 562, 322], chord: 56, thick: 19, low: true },
     { name: "push rod", from: [3120, 150, 506], to: [3372, 540, 306], chord: 58, thick: 22 },
-    { name: "upper front leg", from: [2896, 196, 500], to: [3366, 560, 452], chord: 94, thick: 28 },
+    { name: "upper front leg", from: [2966, 250.2, 492.9], to: [3366, 560, 452], chord: 94, thick: 28 },
     { name: "upper rear leg", from: [3552, 88, 462], to: [3434, 560, 450], chord: 94, thick: 28 },
   ],
 };
@@ -39,8 +39,12 @@ const exit = ({ from, to }: Arm, body: Shape) => {
   return 1;
 };
 const sideOf = (arms: Arm[], body: Shape) => arms.map((a) => {
-  const t = exit(a, body), x = mix(t, a.from[0], a.to[0]), z = mix(t, a.from[2], a.to[2]), h = a.thick / 2;
-  return { low: a.low, at: [x, z] as Pt, shape: tube([[x, z, h], [mix(0.5, x, a.to[0]), mix(0.5, z, a.to[2]), h], [a.to[0], a.to[2], h]]) };
+  const t = exit(a, body), x = mix(t, a.from[0], a.to[0]), z = mix(t, a.from[2], a.to[2]), h = a.thick / 2, [x1, , z1] = a.to;
+  // `hole` is the opening it goes into. The back arms have none: they are bolted to the outside of the tail.
+  // An arm is a wing: where it enters the bodywork you see its rounded section, as wide as the arm is from above.
+  const back = (Math.sign(x - x1) * a.chord) / 2, p = (k: number, v: number): Pt => [x + back * k, z + h * v];
+  const root = curve([[x1, z1 - h, 1], [x, z - h], p(0.55, -0.86), p(0.9, -0.36), p(1, 0.1), p(0.88, 0.5), p(0.5, 0.92), [x, z + h], [x1, z1 + h, 1]]);
+  return { low: a.low, at: [x, z] as Pt, shape: root, hole: (t > 0 ? [Math.abs(back) + 9, h + 8] : undefined) as Pt | undefined, cut: tube([[x, z, h], [mix(0.5, x, x1), mix(0.5, z, z1), h], [x1, z1, h]]) };
 });
 /** A flat blade seen from above. It widens a little where it meets the wheel and the car. */
 const blade = ({ from: [x0, y0], to: [x1, y1], chord }: { from: Pt; to: Pt; chord: number }) => {

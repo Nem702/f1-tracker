@@ -89,3 +89,12 @@ export const zAt = (s: { pts: readonly Pt[] }, x: number) => crossing(s, 0, x);
 export const xAt = (s: { pts: readonly Pt[] }, z: number) => crossing(s, 1, z);
 export const upright = (s: { pts: readonly Pt[] }, x: number) => { const [a, b] = zAt(s, x); return `M${f(x)} ${f(-b)}V${f(-a)}`; };
 export const level = (s: { pts: readonly Pt[] }, z: number) => { const [a, b] = xAt(s, z); return `M${f(a)} ${f(-z)}H${f(b)}`; };
+
+/** The inside of a hollow wing section: the cavity within a skin of constant thickness, and the spars across it. */
+export function hollow(wing: readonly Pt[], skin: number, spars: readonly number[], wide = 5) {
+  const s = { pts: wing }, xs = wing.map((p) => p[0]), a = Math.min(...xs), b = Math.max(...xs);
+  const room = Array.from({ length: 81 }, (_, i) => a + 0.5 + ((b - a - 1) * i) / 80).filter((x) => { const [lo, hi] = zAt(s, x); return hi - lo > skin * 2 + 3; });
+  const low = room.map((x): Pt => [x, zAt(s, x)[0] + skin]), high = room.map((x): Pt => [x, zAt(s, x)[1] - skin]);
+  const inside = { pts: [...high, ...low.reverse()] };
+  return { cavity: inside, spars: spars.map((t) => { const x = a + (b - a) * t, [l0, h0] = zAt(inside, x - wide / 2), [l1, h1] = zAt(inside, x + wide / 2); return plate([[x - wide / 2, l0], [x - wide / 2, h0], [x + wide / 2, h1], [x + wide / 2, l1]]); }) };
+}
