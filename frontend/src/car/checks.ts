@@ -1,0 +1,34 @@
+// Every check in one list: inside the FIA limits, and parts that fit together.
+// `npm test` runs them (scripts/carRules.test.ts).
+import type { Check } from "./types.ts";
+import { WHEEL_RANGE, WHEEL_Z } from "./ruleBoxes.ts";
+import { checks as shapeChecks } from "./shapes.ts";
+import { boardSide, detailChecks, floorCorner, floorRise } from "./details.ts";
+import { checks as frontWingChecks } from "./frontWing.ts";
+import { checks as powerUnitChecks } from "./powerUnit.ts";
+import { checks as suspensionChecks } from "./suspension.ts";
+import { checks as rearCornerChecks } from "./rearCorner.ts";
+import { checks as windowChecks } from "./windows.ts";
+import { checks as wheelChecks } from "./wheels.ts";
+import { S } from "./shapes.ts";
+import { straight } from "./fit.ts";
+
+const wheelHeights = (["front", "rear"] as const).map((axle): Check => ({
+  name: `${axle} wheel centre height in its range`,
+  ok: WHEEL_Z[axle] >= WHEEL_RANGE[axle][0] && WHEEL_Z[axle] <= WHEEL_RANGE[axle][1],
+  detail: String(WHEEL_Z[axle]),
+}));
+
+export const allChecks = (): Check[] => [
+  ...shapeChecks(),
+  ...detailChecks(),
+  ...frontWingChecks().map((c) => ({ ...c, name: `front wing: ${c.name}` })),
+  ...powerUnitChecks().map((c) => ({ ...c, name: `power unit: ${c.name}` })),
+  ...suspensionChecks().map((c) => ({ ...c, name: `suspension, ${c.name}` })),
+  ...rearCornerChecks().map((c) => ({ ...c, name: `rear corner: ${c.name}` })),
+  ...windowChecks(),
+  ...wheelHeights,
+  ...wheelChecks(),
+  straight("side view: edges are level or clearly sloped", Object.fromEntries(Object.entries(S).flatMap(([name, s]) => ("edges" in s ? [[name, s]] : [])))),
+  straight("floor details: edges are level or clearly sloped", { ...Object.fromEntries(boardSide.map((b, i) => [`floor board ${i + 1}`, b])), floorRise, floorCorner }),
+];
