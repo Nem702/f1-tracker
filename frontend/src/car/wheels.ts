@@ -33,10 +33,11 @@ function wheel(id: "front" | "rear", RO: number, forks = 7) {
   const at = Array.from({ length: forks }, (_, i) => (i / forks) * T + Math.PI / 2);
   const castle = Array.from({ length: 48 }, (_, i) => pt(i % 4 < 2 ? 51 : 45, (i / 48) * T)).map((p) => p.map(f).join(",")).join(" ");
   const hex = Array.from({ length: 6 }, (_, i) => pt(13, (i / 6) * T).map(f).join(",")).join(" ");
+  // Sidewall marks: thin and matte grey. White ones looked like shine.
   const flash = (m: number) => {
     const a = (t: number) => m + t, p: Pt[] = [], q: Pt[] = [];
-    for (let k = 0; k <= 20; k++) { const t = -0.82 + (k / 20) * 1.16; p.push(pt(311, a(t))); q.unshift(pt(309 - 23 * (k / 20), a(t))); }
-    const cut = [0, 1, 2].map((k) => { const t = 0.385 + k * 0.085; return draw([pt(311, a(t)), pt(311, a(t + 0.05)), pt(286, a(t + 0.034)), pt(286, a(t - 0.016))]); }).join("");
+    for (let k = 0; k <= 20; k++) { const t = -0.82 + (k / 20) * 1.16; p.push(pt(311, a(t))); q.unshift(pt(309.5 - 11 * (k / 20), a(t))); }
+    const cut = [0, 1, 2].map((k) => { const t = 0.385 + k * 0.085; return draw([pt(311, a(t)), pt(311, a(t + 0.05)), pt(298, a(t + 0.042)), pt(298, a(t - 0.008))]); }).join("");
     return draw([...p, ...q]) + cut;
   };
   return `<g class="whl">
