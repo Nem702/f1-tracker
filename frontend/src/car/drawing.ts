@@ -38,15 +38,15 @@ const sideParts = () => [
   p("recess", S.undercut, `filter="url(#b18)"`),
   `<g clip-path="url(#cUnder)"><path d="M1120 -380C1300 -330 1440 -230 1600 -150C1760 -90 1900 -80 2100 -78" fill="none" stroke="url(#gUnder)" stroke-width="46" opacity=".2" filter="url(#bU)"/><path d="M1104 -112C1300 -124 1600 -104 1960 -84" fill="none" stroke="url(#gUnder)" stroke-width="22" opacity=".34" filter="url(#bU)"/></g>`,
   id("mirror-stay", p("carbon", S.mirrorStay) + DS.mirrorStay),
-  id("sidepod", p("hole ns", S.inlet) + p("panel ns", S.pod) + p("podedge", S.podTop) + p("podlow", S.podLow) + `<g clip-path="url(#cPod)"><path d="M1100 -470C1500 -420 1900 -300 2300 -190C2600 -120 2900 -90 3100 -80V-40H1100Z" fill="${LOW}" opacity=".55" filter="url(#b40)"/><path d="M1190 -575C1600 -570 2100 -500 2500 -370C2750 -280 2950 -180 3060 -110" class="hi"/><path d="M1200 -500C1600 -500 2100 -420 2600 -230C2800 -150 3000 -60 3200 40" stroke="#b9c8da" stroke-width="60" fill="none" opacity=".12" filter="url(#b40)"/></g>` + DS.pod),
+  id("sidepod", p("hole ns", S.inlet) + DS.inlet + p("panel ns", S.pod) + p("podedge", S.podTop) + p("podlow", S.podLow) + `<g clip-path="url(#cPod)"><path d="M1100 -470C1500 -420 1900 -300 2300 -190C2600 -120 2900 -90 3100 -80V-40H1100Z" fill="${LOW}" opacity=".55" filter="url(#b40)"/><path d="M1190 -575C1600 -570 2100 -500 2500 -370C2750 -280 2950 -180 3060 -110" class="hi"/><path d="M1200 -500C1600 -500 2100 -420 2600 -230C2800 -150 3000 -60 3200 40" stroke="#b9c8da" stroke-width="60" fill="none" opacity=".12" filter="url(#b40)"/></g>` + DS.pod),
   id("mirror", p("panel", S.mirror) + DS.mirror),
   id("diffuser", DS.diffuser + DS.winglet),
   id("floor-edge", p("carbon", S.floorEdge) + DS.floorEdge),
+  id("rear-suspension", DS.arms("rear")),
   // Over the floor edge, because the engine and gearbox reach down behind it.
-  id("engine-window", Win.engine()),
+  id("engine-window", Win.engine() + DS.cutArms),
   id("floor-board", p("dark ns", S.floorBoard) + DS.floorBoard),
   id("front-suspension", DS.arms("front")),
-  id("rear-suspension", `<g class="skin">${DS.arms("rear")}</g>`),
   id("rear-brake", DS.brake),
   // The tyre sits outboard of the endplate, so it comes after it.
   id("rear-endplate", rear(`<path class="plate" d="${path(ENDPLATE)}"/>`) + DS.rearEndplate + Win.rear()),
@@ -61,20 +61,20 @@ const tyre = (x: number, R: number, y: number, w: number, duct: (x: number, y: n
 /** A flap seen from above. `poseFlaps` slides it with the mode: it tilts, so from here it only moves a little. */
 const slide = (wing: string) => (flap: string, i: number) => `<g data-slide="${wing}-${i}">${flap}</g>`;
 export const top = () => [
-  id("floor", p("carbon both", T.floor) + DT.floor),
+  id("floor", p("carbon both", T.floor) + p("wv", T.floor) + DT.floor),
   id("suspension", DT.boardStay + DT.frontSuspension + DT.rearSuspension),
-  id("tail", p("carbon", T.tail) + DT.tail),
+  id("tail", p("carbon", T.tail) + p("wv", T.tail) + DT.tail),
   id("floor-board", DT.board),
-  id("front-wing", p("carbon both", T.frontWing) + DT.frontFlaps.map(slide("front")).join("") + twice(p("carbon", T.footplate) + p("carbon", T.diveplane) + p("plate", T.endplate)) + DT.frontWing + DT.footplate),
+  id("front-wing", p("carbon both", T.frontWing) + p("wv", T.frontWing) + DT.frontFlaps.map(slide("front")).join("") + twice(p("carbon", T.footplate) + p("wv", T.footplate) + p("carbon", T.diveplane) + p("plate", T.endplate)) + DT.frontWing + DT.footplate),
   id("sidepods", p("panelT", T.pods) + `<g clip-path="url(#cPods)">${twice(`<path d="M1100 560C1500 640 1900 560 2300 420C2700 280 3000 190 3360 150V760H1100Z" fill="${LOW}" opacity=".5" filter="url(#b40)"/><path d="${T.podCrease.d}" transform="scale(1 -1)" class="hi"/>`)}</g>` + twice(p("hole", T.podInlet)) + DT.pods + DT.podGully + DT.podInlet),
   id("chassis", p("panelT", T.body) + `<g clip-path="url(#cBodyT)">${twice(`<path d="M-1240 96C-700 100 -100 130 500 180C900 222 1300 300 1950 330V420H-1240Z" fill="${LOW}" opacity=".5" filter="url(#b18)"/>`)}</g>` + DT.nose),
   id("engine-cover", p("panelT", T.cover) + p("ridge", T.spine) + DT.cover + p("hole", T.airbox)),
   id("cockpit", p("hole", T.cockpit) + p("dark", T.headrest) + DT.cockpit + p("helmet", T.helmet) + DT.helmet),
   id("halo", p("haloT", T.haloBar) + p("haloT", T.halo) + DT.halo),
   id("camera", p("carbon", T.camera) + [-34, 0, 34].map((y) => `<circle class="hole" cx="2042" cy="${y}" r="6"/>`).join("")),
-  id("mirrors", twice(`<path d="M1110 250L1120 480" class="stay"/>` + p("panelT", T.mirror)) + DT.mirror),
+  id("mirrors", twice(`<path d="M1111 273L1120 480" class="stay"/>` + p("panelT", T.mirror)) + DT.mirror),
   id("wheels", twice(tyre(0, 352, 670, 280, DT.frontDuct) + tyre(3400, 355, 575, 375, DT.rearDuct))),
-  id("rear-wing", DT.rearEndplateFoot + p("carbon both", T.rearWing) + DT.rearWing + DT.rearFlaps.map(slide("rear")).join("") + DT.flapRod + twice(p("plate", T.rearEndplate)) + DT.rearEndplate + `<path class="panelT" d="M3595 0C3600 -34 3650 -42 3700 -40C3760 -36 3820 -18 3837 0C3820 18 3760 36 3700 40C3650 42 3600 34 3595 0Z"/>`),
+  id("rear-wing", DT.rearEndplateFoot + p("carbon both", T.rearWing) + p("wv", T.rearWing) + DT.rearWing + DT.rearFlaps.map(slide("rear")).join("") + DT.flapBrackets + DT.flapRod + twice(p("plate", T.rearEndplate)) + DT.rearEndplate + `<path class="panelT" d="M3595 0C3600 -34 3650 -42 3700 -40C3760 -36 3820 -18 3837 0C3820 18 3760 36 3700 40C3650 42 3600 34 3595 0Z"/>`),
 ].join("\n");
 
 const grad = (i: string, a: number, b: number, stops: [number, string][]) => `<linearGradient id="${i}" gradientUnits="userSpaceOnUse" x1="0" x2="0" y1="${a}" y2="${b}">${stops.map(([o, c]) => `<stop offset="${o}" stop-color="${c}"/>`).join("")}</linearGradient>`;
@@ -95,14 +95,15 @@ ${grad("gPanelT", -720, 720, [[0, "#48525e"], [.3, "#75818f"], [.5, "#a6b1be"], 
 <linearGradient id="w3" x1=".2" x2=".8" y2="1"><stop stop-color="#e6ebf1"/><stop offset=".5" stop-color="#98a3b0"/><stop offset="1" stop-color="#4a535f"/></linearGradient>
 <filter id="b40" color-interpolation-filters="sRGB" x="-20%" y="-60%" width="140%" height="220%"><feGaussianBlur stdDeviation="34"/></filter><filter id="b18" color-interpolation-filters="sRGB" x="-20%" y="-60%" width="140%" height="220%"><feGaussianBlur stdDeviation="16"/></filter>
 <linearGradient id="sideWall" x2="0" y2="1"><stop stop-color="#000" stop-opacity=".0"/><stop offset=".5" stop-color="#000" stop-opacity=".45"/><stop offset="1" stop-color="#000" stop-opacity="0"/></linearGradient>
-<clipPath id="cEnd"><path transform="translate(3400 0)" d="${path(ENDPLATE)}"/></clipPath>${clip("cBody", S.body)}${clip("cCover", S.cover)}${clip("cPod", S.pod)}${clip("cPods", T.pods)}${clip("cUnder", S.undercut)}${clip("cBodyT", T.body)}${Win.defs}
+<clipPath id="cEnd"><path transform="translate(3400 0)" d="${path(ENDPLATE)}"/></clipPath>${clip("cBody", S.body)}${clip("cCover", S.cover)}${clip("cPod", S.pod)}${clip("cPods", T.pods)}${clip("cUnder", S.undercut)}${clip("cInlet", S.inlet)}${clip("cBodyT", T.body)}${Win.defs}
+<pattern id="weave" width="14" height="14" patternUnits="userSpaceOnUse"><path d="M0 0H7V7H0ZM7 7H14V14H7Z" fill="#000" opacity=".11"/><path d="M1 7L7 1M8 14L14 8M8 6L13 1M1 13L6 8" stroke="#fff" stroke-width="1.2" opacity=".07"/></pattern>
 <filter id="bU" filterUnits="userSpaceOnUse" x="900" y="-560" width="1500" height="560" color-interpolation-filters="sRGB"><feGaussianBlur stdDeviation="16"/></filter><linearGradient id="gUnder" gradientUnits="userSpaceOnUse" x1="1120" x2="2100" y1="0" y2="0"><stop stop-color="#9fb0c4" stop-opacity="0"/><stop offset=".35" stop-color="#9fb0c4"/><stop offset=".75" stop-color="#9fb0c4"/><stop offset="1" stop-color="#9fb0c4" stop-opacity="0"/></linearGradient><linearGradient id="gPodEdge" gradientUnits="userSpaceOnUse" x1="1092" x2="3000" y1="0" y2="0"><stop stop-color="#c3cdd8"/><stop offset=".4" stop-color="#b4bfcc" stop-opacity=".75"/><stop offset="1" stop-color="#b4bfcc" stop-opacity=".25"/></linearGradient><linearGradient id="gHaloT" gradientUnits="userSpaceOnUse" x1="0" x2="0" y1="-320" y2="320"><stop stop-color="#4b5664"/><stop offset=".5" stop-color="#8592a2"/><stop offset="1" stop-color="#4b5664"/></linearGradient>
 <radialGradient id="gLip" gradientUnits="userSpaceOnUse" cx="0" cy="0" r="224"><stop offset=".7" stop-color="#2a3038"/><stop offset=".8" stop-color="#525d6a"/><stop offset=".9" stop-color="#6a7685"/><stop offset="1" stop-color="#3e4752"/></radialGradient><linearGradient id="gLipL" x1=".2" x2=".8" y2="1"><stop stop-color="#fff" stop-opacity=".2"/><stop offset=".45" stop-color="#fff" stop-opacity="0"/><stop offset="1" stop-color="#000" stop-opacity=".38"/></linearGradient><radialGradient id="gWell" gradientUnits="userSpaceOnUse" cx="0" cy="0" r="158"><stop offset=".4" stop-color="#14171c"/><stop offset="1" stop-color="#050608"/></radialGradient>
 </defs></svg>`;
 export const css = `
 .car svg{display:block;width:100%;height:auto}.car svg *{vector-effect:non-scaling-stroke}.car [data-part=y] *,.car [data-part=x] *{vector-effect:non-scaling-stroke}
 .panel,.panelT,.carbon,.plate,.halo,.helmet,.ridge,.dark{stroke-linejoin:round}
-.car svg .stay{vector-effect:none;stroke:#39414c;stroke-width:22}.panel{fill:url(#gPanel);stroke:#b4bfcc;stroke-width:1.2}.panelT{fill:url(#gPanelT);stroke:#b4bfcc;stroke-width:1.1}.ridge{fill:#7b8795;fill-opacity:.55;stroke:#c3cdd8;stroke-width:.8}
+.stay{vector-effect:none!important;stroke:#39414c;stroke-width:22}.panel{fill:url(#gPanel);stroke:#b4bfcc;stroke-width:1.2}.panelT{fill:url(#gPanelT);stroke:#b4bfcc;stroke-width:1.1}.ridge{fill:#7b8795;fill-opacity:.55;stroke:#c3cdd8;stroke-width:.8}
 .carbon{fill:url(#gCarbon);stroke:#8792a0;stroke-width:1}.carbon.both{fill:url(#gCarbonT)}.dark{fill:#2a313a;stroke:#7d8793;stroke-width:.8}.recess{fill:url(#gRecess)}.ns{stroke:none}.edge{fill:none;stroke:#b4bfcc;stroke-width:1.2}.plate{fill:url(#gPlate);stroke:#dfe6ee;stroke-width:1.4}
 .halo{fill:url(#gHalo);stroke:#c3cdd8;stroke-width:1.1}.helmet{fill:url(#gHelmet);stroke:#eef1f5;stroke-width:1}.visor{fill:#0b0d10;stroke:#59626d;stroke-width:.8}.hole{fill:#050607;stroke:#9aa5b2;stroke-width:1}
 .podedge{fill:none;stroke:url(#gPodEdge);stroke-width:1.2}.podlow{fill:none;stroke:#8f9bab;stroke-width:1;opacity:.75}.haloT{fill:url(#gHaloT);stroke:#c3cdd8;stroke-width:1.1;stroke-linejoin:round}
@@ -115,8 +116,9 @@ export const css = `
 .slit{fill:#050607;stroke:#98a3b0;stroke-width:.8}.lens{fill:#05070a;stroke:#b4bfcc;stroke-width:.8}.wire{fill:none;stroke:#b4bfcc;stroke-width:1.6}.sensor{fill:#191d23;stroke:#a3adb8;stroke-width:.8}.glint{fill:none;stroke:#f2f6fa;stroke-width:1;opacity:.45}
 .plank{fill:#3a3027;stroke:#8a7a68;stroke-width:.7}.vane{fill:url(#gPlate);stroke:#b4bfcc;stroke-width:.9}.shade{fill:#07080a;opacity:.4}.fd{fill:none;stroke:#dfe6ee;stroke-width:1;opacity:.6}.lt{fill:#ff5a52}
 .arm{fill:url(#gCarbon);stroke:#aab5c1;stroke-width:.9}.arm.lo{fill:#2d343e;stroke:#7d8793}.shaft{fill:#4d5763;stroke:#b4bfcc;stroke-width:.8}.dark2{fill:#20262d;stroke:#56606b;stroke-width:.8}.belt{fill:none;stroke:#59636f;stroke-width:4}
-[data-part=rear-wheel]{opacity:var(--wheel,1)}.ridgeline{fill:none;stroke:#dfe6ee;stroke-width:.8;opacity:.4}.boot{fill:#05070a;opacity:.32}.skin .boot{opacity:calc(.32*(1 - var(--x)));transition:opacity .3s}.flap{fill:url(#gFlap);stroke:#b4bfcc;stroke-width:1}.flapF{fill:url(#gFlapF);stroke:#b4bfcc;stroke-width:1}.flapon{fill:#ffd24a;fill-opacity:.82;stroke:#fff;stroke-width:1.1}
+[data-part=rear-wheel]{opacity:var(--wheel,1)}.ridgeline{fill:none;stroke:#dfe6ee;stroke-width:.8;opacity:.4}.boot{fill:#090c10;fill-opacity:.8;stroke:#c3cdd8;stroke-opacity:.45;stroke-width:.9}.flap{fill:url(#gFlap);stroke:#b4bfcc;stroke-width:1}.flapF{fill:url(#gFlapF);stroke:#b4bfcc;stroke-width:1}.flapon{fill:#ffd24a;fill-opacity:.82;stroke:#fff;stroke-width:1.1}
 .wheelr{fill:#20252d;stroke:#b4bfcc;stroke-width:1}.screen{fill:#0b1a2a;stroke:#7d8998;stroke-width:.7}.bt2{fill:#8792a0}.glass{fill:#9fb0c2;stroke:#dfe6ee;stroke-width:.7}
+.wv{fill:url(#weave);stroke:none;opacity:calc(var(--bt,.4)*2.5)}.edgelip{vector-effect:none!important;fill:none;stroke:#e8eef5;stroke-opacity:.13;stroke-width:17}.bracket{fill:#7d8998;stroke:#dfe6ee;stroke-width:.7}.pins{opacity:var(--bt,.4)}.pins circle{fill:#000}.latch{opacity:calc(var(--bt,.4)*2.5)}.staywire{fill:none;stroke:#aab5c1;stroke-width:1.1;opacity:.75}.raised{fill:#fff;fill-opacity:.045;stroke:#dfe6ee;stroke-opacity:.35;stroke-width:.8}.sliplip{fill:none;stroke:#e8eef5;stroke-width:.8;opacity:.4}.foot{fill:#39414c;stroke:#b4bfcc;stroke-width:.7}.inletrim{fill:none;stroke:#dfe6ee;stroke-width:1.3;opacity:.8}
 .lip{fill:url(#gLip)}.lipin{fill:none}.lipe{fill:url(#gLipL);stroke:#a3adb8;stroke-width:.9}.well{fill:url(#gWell);stroke:#59626d;stroke-width:.8}
 ${Win.css}`.replace(/stroke-width:([\d.]+)/g, "stroke-width:calc(var(--k,1)*$1px)");
 export const svgSide = `<svg viewBox="-1420 -1150 5740 1260" role="img" aria-label="Generic 2026 Formula 1 car from the side, nose on the left"><g id="carSide">${side()}</g></svg>`;

@@ -1,86 +1,68 @@
 # Car drawing: handoff
 
-For the chat that finishes phase 4. The plan is `PLAN-car-page.md` in the repo root.
+For whoever puts the drawing on the page (phase 5) or changes it later. The plan is `PLAN-car-page.md` in the repo root.
 
-**State (2026-12-15):** fix steps 1 (precision), 2 (lighter car) and 3 (tyre marks) are done and approved by Nems.
-Next is step 4, more detail.
-Phase 4 as a whole is not approved yet.
+**State (2026-12-16):** the drawing is finished. Nems approved the whole car, both views. Newest look: `approved-more-detail.png`.
+Right after that the gearbox was redrawn to match the rulebook (see "Rules worth knowing"). The picture shows the new one.
 
-## Fix these, in this order
-
-### 1. Precision: done, approved 2026-12-15
-See `approved-precision.png`. All ten faults in the old table are fixed, plus a few it didn't list. What's different now:
-- **The car is level.** The tilt in `drawing.ts` is gone: front wheel centre 290, rear 285, road at `GROUND_Z` (-60). Both
-  tyres keep their full size and are drawn flat where they touch the road (2 mm front, 8 mm rear, in `wheels.ts`).
-- **`machined.ts`** draws engine parts, boxes and pipes with straight edges and true arcs: `plate`, `box`, `pipe`. Use it for
-  everything new in the blueprint. `curve()` is only for bodywork. `upright` and `level` draw a line that always
-  reaches both edges of a part.
-- **`fit.ts`** checks whether parts fit: `touch`, `joins`, `clear`, `on`, `shown` (not cut off by its window), `straight` (no
-  edge that is nearly level). Give every new part at least one of these. They catch 15 of 15 old faults tried on them.
-- **`JOIN` in `powerUnit.ts`** holds the places where parts meet. Move a number there and both parts move.
-- The engine window (now `WINDOW` in `windows.ts`) runs down to the bottom of the floor and goes around the diffuser. It is its own
-  part, `engine-window`, drawn after the floor edge.
-- The rear window now includes the pod, with the flap actuator inside. The pod sits 20 mm lower, the wing 7 mm lower.
-- The turbo moved 30 mm back so the air duct has room to bend into the compressor's front face.
-- Gears are drawn as bars, because from the side you see them edge on.
-
-Left for step 4: the two rear suspension arms in the engine window still end at the bodywork, and the gearbox is nearly empty.
-
-### 2. Lighter car: done, approved 2026-12-15
-See `approved-lighter-car.png` (it also shows step 3). The background is unchanged.
-- Contrast with the background (1 = identical, typical value for the body): top 2.4 to 5.6, middle 1.6 to 3.5, bottom 1.1 to 2.0.
-- `LOW` in `drawing.ts` is the colour of the soft shade low on the body. It was near-black, which is what sank the car into the
-  background. Don't go darker than that.
-- The greys are in `defs` and `css` in `drawing.ts`: `gPanel` and `gPanelT` (body), `gCarbon`, `gCarbonT` (big flat parts from
-  above, same light on both halves), `gPlate`, `gHalo`, `gFlap`, `gFlapF`, `gLip` (wheel ring), `.dark`.
-- `.ln` is lighter now, or the panel lines disappear on the light body. Tyres and wheels keep the old line colour (`.whl`, `.tln`).
-- The light colour showed a gap of 15 mm between chassis and floor edge. Closed in `shapes.ts`, with a new check in `checks.ts`.
-
-### 3. Tyre sidewall shine: done, approved 2026-12-15
-- He picked the thin grey marks over no marks at all: same pattern, half as wide, matte grey, about 93% less bright.
-- The shape is `flash()` in `wheels.ts`, the colour `.fls` in `drawing.ts`.
-- The light band on the tyres in the top view was never what he meant.
-
-### 4. More detail (his points 1 and 5)
-- **Blueprint:** gearbox almost empty, fuel tank and air duct only a few lines, wing windows mostly empty
-  grid. Add real parts, each one connected to something: radiators and pipes, gearbox internals, clutch,
-  driveshaft, inner mounts for the two rear suspension arms, suspension rocker, hydraulics, wing actuator, spars inside the wing.
-- **Outside:** he asked for more detail on the whole car. Suggestions: carbon edges, duct lips, panel
-  fasteners, floor edge, brake duct, rear winglet.
-- Where the suspension arms meet the body there's a plain dark disc (`.boot`). It shows more on the light car: draw a real opening.
-- Detail last: on misaligned parts it only makes the faults easier to see.
+## Putting it on the page
+- `drawing.ts` gives four pieces of ready-made text: `svgSide`, `svgTop`, `defs` (colours, patterns, clip paths) and `css`.
+  `defs` must be in the page once, before the drawings. Both drawings sit inside an element with class `car`.
+- **Don't build it in the browser.** That takes about 1.5 s, nearly all in the flap gap solver in `rearWing.ts`. Write the
+  finished text at build time: 278 KB, 70 KB gzipped. `flapMotion.ts` imports `rearWing.ts`, so importing it in the browser
+  runs the solver too. `scripts/car-preview.ts` shows the way around it: it writes `AXLES` and `SLIDES` into the page as
+  plain numbers and copies in `poseFlaps`.
+- **Corner / Straight:** `poseFlaps(document, k)`, k from 0 (corner) to 1 (straight), over `MOVE_MS`. With reduced motion, jump to
+  the end.
+- **See-through:** class `see` on the `car` element. Everything that fades uses the CSS variable `--x`.
+- **CSS variables:** `--k` scales the line widths (0.8 for the whole car, 0.38 for the whole car on a phone, 0.75 for close-ups on a
+  phone). `--bt` shows the small detail: fasteners, carbon weave, latches. 0 on the whole car, left out in close-ups.
+- Every part has a `data-part` name. Parts inside the engine window also have `data-inside`: `tank`, `gearbox`, `air`, `engine`,
+  `cooler`, `motor`, `battery`, `turbo`, `radiator`, `rear-mounts`.
+- Close-ups are copies made with `<use>`. A rule like `.see .x` doesn't reach inside them, so pass the state as a CSS variable.
+- The names in the engine close-up and the "wheel taken off" picture are only for review. Phase 6 decides the real labels.
 
 ## Files
-Code is in `frontend/src/car/`, TypeScript. The old `.mjs` files in this folder are gone.
+Code is in `frontend/src/car/`, TypeScript.
 - `ruleBoxes.ts`: FIA limits. `checks.ts`: every check in one list. `types.ts`: shared types.
 - `shapes.ts`: main shapes, side (`S`) and top (`T`). `details.ts`: the layer of detail on top.
-- `suspension.ts`: arms, front and rear, one list for both views.
-- `rearCorner.ts`: diffuser, brake duct, floor slots.
-- `frontWing.ts`, `rearWing.ts`, `wheels.ts`, `powerUnit.ts`.
-- `machined.ts`: straight edges, true arcs, pipes. `fit.ts`: checks that parts meet.
+- `suspension.ts`: arms, front and rear, one list for both views, and the openings they go into.
+- `rearCorner.ts`: diffuser, brake duct, floor slots. `frontWing.ts`, `rearWing.ts`, `wheels.ts`.
+- Under the engine cover: `powerUnit.ts` (battery, motor, engine, turbo, tank), `cooling.ts` (radiator, coolers, water pump, air
+  and fuel lines), `gearbox.ts` (clutch, gears, hydraulics, mounts for the rear suspension).
+- `machined.ts`: straight edges, true arcs, pipes, hollow wing sections. `fit.ts`: checks that parts meet.
 - `windows.ts`: the three blueprint windows. `flapMotion.ts`: Corner / Straight mode.
-- `drawing.ts`: puts it together: `svgSide`, `svgTop`, `defs`, `css`.
+- `drawing.ts`: puts it together.
 
 In `frontend/`:
 - `node scripts/car-preview.ts page.html` makes one page with both views, close-ups and buttons.
-- `node scripts/car-shots.mjs folder` makes pictures, including zooms on the blueprint parts. Look at the
-  zooms every time: the faults above only show there.
-- `npm test` runs the rulebook and fit checks (`scripts/carRules.test.ts`, 203 tests). Also run `npm run lint` and `npm run build`.
+- `node scripts/car-shots.mjs folder` makes pictures, including zooms on the blueprint parts.
+- `npm test` runs the rulebook and fit checks (`scripts/carRules.test.ts`, 355 tests). Also run `npm run lint` and `npm run build`.
 
-Pictures in this folder:
-- `approved-*.png`: approved in phases 1 to 3. `approved-precision.png`: step 1 of the fix round.
-  `approved-lighter-car.png`: steps 2 and 3, the newest look.
-- `phase-4-first-try.png`: what he rejected. `phase-4-misaligned.png`: zooms of the faults.
-  Delete both when phase 4 is approved.
+Pictures in this folder: `approved-look.png`, `-whole-car`, `-front-end` and `-middle` are phases 1 to 3, `-precision`, `-lighter-car` and
+`-more-detail` are the fix round of phase 4. Only the last one shows the car as it is now.
 
-## What phase 4 already changed, and he didn't object to
-- Rear wheel matches the front: wide ring, slightly deeper centre.
-- Suspension in both views, as flat blades up to 94 mm wide. From above the old ones were far too thin.
-- Diffuser, rear brake duct, floor winglet, three curved slots ahead of the rear tyre, wider tail.
-- Flaps move in the top view too, only about 20 mm because they mostly tilt. Yellow with See-through on.
-  He hasn't said whether that much yellow is right: ask.
-- "Rear, wheel taken off" close-up, for review only.
-- Two old faults fixed: diffuser too high near X 2980, first floor slot outside its zone.
+## Changing the drawing
+- **Engine parts, boxes and pipes:** `plate`, `box` and `pipe` in `machined.ts`. `curve()` is only for bodywork. `upright` and
+  `level` draw a line that always reaches both edges of a part.
+- **Give every new part a check from `fit.ts`:** `touch`, `joins`, `clear`, `on`, `enclosed` (inside its case), `tucked` (a pipe's end
+  is hidden, nothing pokes out), `shown` (not cut off by its window), `straight` (no edge that is nearly level).
+- **Where parts meet:** `JOIN` in `powerUnit.ts`. Move a number there and both parts move. Gears always mesh: their sizes
+  come from the shaft positions.
+- **Level:** front wheel centre 290, rear 285, road at `GROUND_Z` (-60).
+- **Colours:** the greys are in `defs` and `css` in `drawing.ts`. `LOW` is the soft shade low on the body. Don't go darker, or the car
+  sinks into the background again.
+- The inner ends of the two front legs of the rear suspension are in `ARMS` in `suspension.ts`. The mounts in `gearbox.ts` follow them.
+- The engine window's top edge is the sidepod's own line, so the two can't drift apart.
+
+## What is real and what is simplified
+- Inside the FIA limits, and checked: bodywork, wings, floor, wheels, suspension covers, exhaust.
+- From the rules: cylinder spacing, crankshaft height, turbo position, gearbox layout, where motor and battery may sit.
+- Simplified, from photos: everything else under the engine cover, the inside of the wings, the hydraulic lines.
+- The tyre hides about half of the gears. The driveshaft only shows in the top view.
+- Judged from photos, because the limits are only in FIA CAD files: halo, brake drums and ducts, floor winglet.
+- Weakest parts: the halo's curve and the brake ducts.
+- In step 4 the side view wasn't compared with a square-on photo of a real car.
 
 ## Rules worth knowing (Issue 21, still the newest on 2026-12-15)
 - Suspension covers: at most 100 mm wide and 3.5 times as wide as thick. Six per wheel. Driveshaft cover
@@ -93,7 +75,9 @@ Pictures in this folder:
   Motor and battery stay in `ERS` in `powerUnit.ts` (C5.20.2).
 - Engine to gearbox bolts sit 25 to 360 mm up (C5.4.17). The turbo shaft must be level (C5.3.3), and no rule was found that
   fixes how far back it sits. Read in Issue 17 (28 Apr 2026), because Issue 21 couldn't be opened that day.
-- Only in FIA CAD files, so judged from photos: halo, brake drums and ducts, floor winglet.
+- Gearbox (C9.5.1, C9.6, also Issue 17): lower shaft in line with the crankshaft, upper shaft 90 to 110 mm above it, gear-change
+  barrel above both. Eight gear pairs, each at least 12 mm wide, at least 175 mm long together, starting 390 to 450 mm ahead of
+  the final drive. The final drive isn't drawn: the rear wheel hides it.
 
 ## Where to look things up
 - FIA rules, Issue 21: https://www.fia.com/system/files/documents/fia_2026_f1_regulations_-_section_c_technical_-_iss_21_-_2026-10-19.pdf
@@ -124,16 +108,16 @@ To save context: open image links directly and take a picture. Don't open whole 
 
 ## Lessons so far
 - Start from the FIA limits, then study photos for the curves. Run the checks every time.
-- "All checks pass" says nothing about how it looks. Zoom in and look before showing it.
+- "All checks pass" says nothing about how it looks. Zoom in on every close-up before showing it: in step 4 that caught a pipe
+  poking out of its tank while all checks passed.
+- Look a rule up before writing a check for it. The first gearbox followed limits from memory and had the wrong layout.
 - Read every trim step of a volume, not only its first polygon. A missed one left the rear endplate 18 mm too low.
 - Look at your own picture on desktop and at 375 px before showing it.
-- Nems judges by eye against real cars. Show a picture early and ask one or two questions.
-- Details he disliked: text on the tyres, flat wheels without real depth, shiny sidewall marks.
+- Nems judges by eye against real cars. Show a picture early and ask one or two questions. Asked to choose, he wants
+  whatever is most realistic.
+- Details he disliked: text on the tyres, flat wheels without real depth, shiny sidewall marks, lines that don't meet.
 - Fasteners must stay faint: hidden on the whole car, small dark dots in close-ups.
 - Draw nearest parts last: the tyre covers the endplate.
-- Close-ups are copies made with `<use>`. A rule like `.see .x` doesn't reach inside them, so pass the state as a CSS
-  variable (`--x`, `--wheel`).
 - Limits are not only maximums. Some areas must be hidden by bodywork: `SIDE_MIN` in `ruleBoxes.ts`.
 - A blurred, nearly flat line gets cut off by its filter. Give the filter a fixed area (`#bU` in `drawing.ts`).
-- Asked to choose, he wants whatever is most realistic.
 - A change of colour can show old faults: gaps that were dark on dark. Look at every close-up again after one.

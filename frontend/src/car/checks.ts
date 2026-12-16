@@ -6,6 +6,8 @@ import { checks as shapeChecks } from "./shapes.ts";
 import { boardSide, detailChecks, floorCorner, floorRise } from "./details.ts";
 import { checks as frontWingChecks } from "./frontWing.ts";
 import { checks as powerUnitChecks } from "./powerUnit.ts";
+import { checks as coolingChecks } from "./cooling.ts";
+import { checks as gearboxChecks } from "./gearbox.ts";
 import { checks as suspensionChecks } from "./suspension.ts";
 import { checks as rearCornerChecks } from "./rearCorner.ts";
 import { checks as windowChecks } from "./windows.ts";
@@ -31,6 +33,8 @@ export const allChecks = (): Check[] => [
   ...detailChecks(),
   ...frontWingChecks().map((c) => ({ ...c, name: `front wing: ${c.name}` })),
   ...powerUnitChecks().map((c) => ({ ...c, name: `power unit: ${c.name}` })),
+  ...coolingChecks().map((c) => ({ ...c, name: `cooling: ${c.name}` })),
+  ...gearboxChecks().map((c) => ({ ...c, name: `gearbox: ${c.name}` })),
   ...suspensionChecks().map((c) => ({ ...c, name: `suspension, ${c.name}` })),
   ...rearCornerChecks().map((c) => ({ ...c, name: `rear corner: ${c.name}` })),
   ...windowChecks(),

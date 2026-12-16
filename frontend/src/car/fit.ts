@@ -29,6 +29,11 @@ export const touch = (name: string, a: Outline, b: Outline): Check => {
 };
 /** A part ends inside another one, which is drawn on top and hides the end. */
 export const joins = (name: string, a: Outline, b: Outline): Check => ({ name: `${name} join`, ok: deep(a, b) > TOUCH, detail: `${mm(apart(a, b))} apart` });
+/** Both corners of a pipe's end sit inside the part that hides them, so none pokes out. A pipe's last two edges are its ends. */
+export const tucked = (name: string, pipe: Pick<Shape, "edges">, end: "start" | "end", into: Outline): Check => {
+  const corners = pipe.edges[pipe.edges.length - (end === "start" ? 1 : 2)], bad = corners.filter((p) => !inside(into.pts, p, 0));
+  return { name: `${name} hidden`, ok: !bad.length, detail: bad.map((p) => p.map(Math.round).join(",")).join(" | ") };
+};
 /** Two parts that have nothing to do with each other keep their distance. */
 export const clear = (name: string, a: Outline, b: Outline, min = 5): Check => {
   const gap = apart(a, b), over = deep(a, b);
@@ -51,4 +56,9 @@ export const straight = (name: string, parts: Record<string, Pick<Shape, "edges"
     return small > 0.05 && Math.atan2(small, Math.max(dx, dz)) < (1.5 * Math.PI) / 180;
   }).map(([a, b]) => `${part} ${a.slice(0, 2).map(Math.round).join(",")} to ${b.slice(0, 2).map(Math.round).join(",")}`));
   return { name, ok: !bad.length, detail: bad.join(" | ") };
+};
+/** Small parts stay inside the case they belong in. */
+export const enclosed = (name: string, parts: readonly Outline[], box: Outline): Check => {
+  const bad = parts.flatMap((s) => s.pts).filter((p) => !inside(box.pts, p, 0));
+  return { name: `${name} inside`, ok: !bad.length, detail: bad.slice(0, 3).map((p) => p.slice(0, 2).map(Math.round).join(",")).join(" | ") };
 };
