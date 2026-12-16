@@ -18,14 +18,25 @@ import {
   drawerBackdrop,
 } from "../motion";
 
-const navItems: { id: SectionId; label: string; icon: (props: { active: boolean }) => ReactElement }[] = [
+/** A section of the home page, or "car": the /car page, its own entry
+ *  (car.html), so a real link rather than a scroll. */
+export type NavId = SectionId | "car";
+
+const navItems: { id: NavId; label: string; icon: (props: { active: boolean }) => ReactElement }[] = [
   { id: "hero", label: "Overview", icon: OverviewIcon },
   { id: "last-race", label: "Last Race", icon: LastRaceIcon },
   { id: "season-standings", label: "Standings", icon: StandingsIcon },
   { id: "next-race", label: "Next Race", icon: NextRaceIcon },
   { id: "compare", label: "Compare", icon: TelemetryIcon },
   { id: "about", label: "About", icon: AboutIcon },
+  { id: "car", label: "2026 Car", icon: CarIcon },
 ];
+
+/** On the home page a section link is `#id` and scrolls; anywhere else it
+ *  goes back to the home page at that section, `/#id` (App.tsx jumps to the
+ *  hash once the page has loaded). */
+const hrefFor = (id: NavId, onHome: boolean) =>
+  id === "car" ? "/car" : onHome ? `#${id}` : `/#${id}`;
 
 /** Smooth-scrolls to a section (respecting reduced-motion) and records the
  *  jump as a real history entry — unlike useScrollSpy's continuous
@@ -122,6 +133,23 @@ function AboutIcon() {
   );
 }
 
+function CarIcon() {
+  return (
+    <svg width="17" height="17" viewBox="0 0 24 24" fill="none" aria-hidden="true">
+      <circle cx="6.2" cy="15.2" r="2.7" stroke="currentColor" strokeWidth="1.6" />
+      <circle cx="17.8" cy="15.2" r="2.7" stroke="currentColor" strokeWidth="1.6" />
+      <path
+        d="M1.8 17.3h1.3M9.2 16.6h5.6M3.6 12.6l6.1-1.5 2.2-2.4h3l4.6 3.3"
+        stroke="currentColor"
+        strokeWidth="1.6"
+        strokeLinecap="round"
+        strokeLinejoin="round"
+      />
+      <path d="M21.4 13.2V7.6M19.6 7.6h3" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" />
+    </svg>
+  );
+}
+
 function SunIcon() {
   return (
     <svg
@@ -177,8 +205,9 @@ interface Props {
   /** The section currently most in view (see hooks/useScrollSpy.ts) —
    *  drives which nav item wears the active pill. Not the same thing as
    *  "which section did the user last click"; scrolling updates this on
-   *  its own. */
-  active: SectionId;
+   *  its own. "car" on the /car page, where the section links lead back
+   *  to the home page. */
+  active: NavId;
 }
 
 /** Top navbar: wordmark, icon+label nav (active item on a `raised` pill),
@@ -257,9 +286,13 @@ export function Navbar({ active }: Props) {
     };
   }, [menuOpen]);
 
-  const onNavClick = (e: MouseEvent<HTMLAnchorElement>, id: SectionId) => {
-    e.preventDefault();
-    scrollToSection(id);
+  const onHome = active !== "car";
+  // Only a section on this page scrolls; every other link navigates.
+  const onNavClick = (e: MouseEvent<HTMLAnchorElement>, id: NavId) => {
+    if (onHome && id !== "car") {
+      e.preventDefault();
+      scrollToSection(id);
+    }
     setMenuOpen(false);
   };
 
@@ -279,7 +312,7 @@ export function Navbar({ active }: Props) {
     >
       <a
         className="navbar__brand"
-        href="#hero"
+        href={onHome ? "#hero" : "/"}
         onClick={(e) => onNavClick(e, "hero")}
       >
         <motion.span
@@ -299,7 +332,7 @@ export function Navbar({ active }: Props) {
               return (
                 <motion.a
                   key={id}
-                  href={`#${id}`}
+                  href={hrefFor(id, onHome)}
                   className={`navbar__nav-item${isActive ? " navbar__nav-item--active" : ""}`}
                   aria-current={isActive ? "page" : undefined}
                   onClick={(e) => onNavClick(e, id)}
@@ -386,7 +419,7 @@ export function Navbar({ active }: Props) {
                       return (
                         <motion.a
                           key={id}
-                          href={`#${id}`}
+                          href={hrefFor(id, onHome)}
                           className={`navbar__nav-item navbar__nav-item--drawer${isActive ? " navbar__nav-item--active" : ""}`}
                           aria-current={isActive ? "page" : undefined}
                           onClick={(e) => onNavClick(e, id)}

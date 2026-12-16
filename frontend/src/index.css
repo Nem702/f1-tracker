@@ -18,10 +18,12 @@
 
   /* ---- breakpoints (single source of truth, mirrored in breakpoints.ts) ----
      Media queries can't read custom properties, so these live as a contract:
-     every @media in this app uses one of these three numbers.
-       phone  640px — phone tier: column drops, chart simplification, shorter hero stage
-       nav    840px — navbar drawer replaces the inline row; .view__header collapse
-       tablet 900px — the long-standing main collapse tier (grids → 1 col)
+     every @media in this app uses one of these four numbers.
+       phone   640px — phone tier: column drops, chart simplification, shorter hero stage
+       header  840px — .view__header collapse
+       tablet  900px — the long-standing main collapse tier (grids → 1 col)
+       nav    1120px — navbar drawer replaces the inline row (set in TS only:
+                       the row's seven links need about 1100px)
      Keep breakpoints.ts in sync when changing any of them. */
 
   /* ---- type scale ---- */

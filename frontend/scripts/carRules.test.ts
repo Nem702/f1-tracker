@@ -45,7 +45,7 @@ test("flaps: corner mode is the drawing as it stands, straight mode moves every 
   const pose = (k: number) => {
     const set: Record<string, string> = {};
     const record = (selector: string) => [{ setAttribute: (_name: string, value: string) => { set[selector] = value; } }];
-    poseFlaps({ querySelectorAll: record }, k);
+    poseFlaps({ querySelectorAll: record }, k, AXLES, SLIDES);
     return set;
   };
   const corner = pose(0), straight = pose(1);
