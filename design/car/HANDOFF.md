@@ -1,19 +1,29 @@
 # Car drawing: handoff
 
-For whoever puts the drawing on the page (phase 5) or changes it later. The plan is `PLAN-car-page.md` in the repo root.
+For whoever changes the drawing or the `/car` page. The plan is `PLAN-car-page.md` in the repo root.
 
 **State (2026-12-16):** the drawing is finished. Nems approved the whole car, both views. Newest look: `approved-more-detail.png`.
 Right after that the gearbox was redrawn to match the rulebook (see "Rules worth knowing"). The picture shows the new one.
+Since phase 5 it is on the site at `/car` (locally `localhost:5173/car`).
 
-## Putting it on the page
+## On the page
+- `car.html` is its own entry (`vite.config.ts`), served at `/car` by a rewrite in `vercel.json`. The dev server does the same
+  rewrite, so `/car` works locally too. The page is in `src/car/page/`: `CarPage.tsx` (shell, title, footer), `CarFigure.tsx`
+  (the drawing and its switches), `car-page.css`.
+- **The drawing is built at build time, never in the browser.** Building it takes about 1.5 s, nearly all in the flap gap solver
+  in `rearWing.ts`. `scripts/car-build.ts` writes it as JSON; the `carDrawing` plugin in `vite.config.ts` runs that in a child Node
+  process and serves it as `virtual:car-drawing` (types in `src/car/page/carDrawing.d.ts`). In `npm run dev` a change to any file
+  in `src/car/` rebuilds it. The page chunk is 291 KB, 78 KB gzipped, nearly all drawing.
+- The page may import only `virtual:car-drawing` and `src/car/pose.ts` from the car code. `scripts/carPage.test.ts` checks it.
+- **CSS is scoped:** `car-build.ts` puts every rule of `css` inside `.car`, because `.glass` is both a drawing class and the site's
+  frosted surface. So `defs` sits outside the `.car` element (the drawing's `.car svg` rule would stretch it).
+- **React:** the SVG text goes in with `dangerouslySetInnerHTML`, using objects made once at module level. React 19 compares that
+  prop by object, so a new one each render re-parses the whole drawing and throws away the flaps' pose.
 - `drawing.ts` gives four pieces of ready-made text: `svgSide`, `svgTop`, `defs` (colours, patterns, clip paths) and `css`.
   `defs` must be in the page once, before the drawings. Both drawings sit inside an element with class `car`.
-- **Don't build it in the browser.** That takes about 1.5 s, nearly all in the flap gap solver in `rearWing.ts`. Write the
-  finished text at build time: 278 KB, 70 KB gzipped. `flapMotion.ts` imports `rearWing.ts`, so importing it in the browser
-  runs the solver too. `scripts/car-preview.ts` shows the way around it: it writes `AXLES` and `SLIDES` into the page as
-  plain numbers and copies in `poseFlaps`.
-- **Corner / Straight:** `poseFlaps(document, k)`, k from 0 (corner) to 1 (straight), over `MOVE_MS`. With reduced motion, jump to
-  the end.
+- **Corner / Straight:** `poseFlaps(root, k, AXLES, SLIDES)` from `pose.ts`, k from 0 (corner) to 1 (straight), over `MOVE_MS`
+  (0.4 s, the rules' limit). With reduced motion, jump to the end. `flapMotion.ts` works out `AXLES` and `SLIDES`; importing it
+  runs the solver, so the page gets them from `virtual:car-drawing`.
 - **See-through:** class `see` on the `car` element. Everything that fades uses the CSS variable `--x`.
 - **CSS variables:** `--k` scales the line widths (0.8 for the whole car, 0.38 for the whole car on a phone, 0.75 for close-ups on a
   phone). `--bt` shows the small detail: fasteners, carbon weave, latches. 0 on the whole car, left out in close-ups.
@@ -31,12 +41,13 @@ Code is in `frontend/src/car/`, TypeScript.
 - Under the engine cover: `powerUnit.ts` (battery, motor, engine, turbo, tank), `cooling.ts` (radiator, coolers, water pump, air
   and fuel lines), `gearbox.ts` (clutch, gears, hydraulics, mounts for the rear suspension).
 - `machined.ts`: straight edges, true arcs, pipes, hollow wing sections. `fit.ts`: checks that parts meet.
-- `windows.ts`: the three blueprint windows. `flapMotion.ts`: Corner / Straight mode.
-- `drawing.ts`: puts it together.
+- `windows.ts`: the three blueprint windows. `flapMotion.ts`: the numbers for Corner / Straight mode. `pose.ts`: moves the flaps.
+- `drawing.ts`: puts it together. `page/`: the `/car` page.
 
 In `frontend/`:
 - `node scripts/car-preview.ts page.html` makes one page with both views, close-ups and buttons.
 - `node scripts/car-shots.mjs folder` makes pictures, including zooms on the blueprint parts.
+- `node scripts/car-build.ts` prints the finished drawing as JSON; the site's build runs it.
 - `npm test` runs the rulebook and fit checks (`scripts/carRules.test.ts`, 355 tests). Also run `npm run lint` and `npm run build`.
 
 Pictures in this folder: `approved-look.png`, `-whole-car`, `-front-end` and `-middle` are phases 1 to 3, `-precision`, `-lighter-car` and

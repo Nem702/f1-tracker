@@ -15,7 +15,7 @@ const failed = allChecks().filter((c) => !c.ok);
 if (failed.length) throw new Error(`rulebook check failed: ${failed.map((c) => `${c.name} (${c.detail})`).join(", ")}`);
 
 const script = `const AXLES=${JSON.stringify(AXLES)},SLIDES=${JSON.stringify(SLIDES)};const poseFlaps=${poseFlaps.toString()};
-let now=0,raf=0;const $=i=>document.getElementById(i),pose=k=>poseFlaps(document,now=k);
+let now=0,raf=0;const $=i=>document.getElementById(i),pose=k=>poseFlaps(document,now=k,AXLES,SLIDES);
 const mode=s=>{$('corner').setAttribute('aria-pressed',!s);$('straight').setAttribute('aria-pressed',s);cancelAnimationFrame(raf);const to=+s,from=now,t0=performance.now();
 if(matchMedia('(prefers-reduced-motion:reduce)').matches)return pose(to);const f=t=>{const k=Math.min(1,Math.max(0,(t-t0)/${MOVE_MS})),e=k*k*(3-2*k);pose(from+(to-from)*e);if(k<1)raf=requestAnimationFrame(f)};raf=requestAnimationFrame(f)};
 $('corner').onclick=()=>mode(false);$('straight').onclick=()=>mode(true);$('see').onclick=()=>$('see').setAttribute('aria-pressed',$('car').classList.toggle('see'));`;

@@ -141,8 +141,8 @@ export const scaleIn: Variants = {
 
 export const homeCascade = {
   brandMark: 0.05,
-  nav: [0.12, 0.18, 0.24, 0.3, 0.36, 0.42] as const,
-  themeToggle: 0.48,
+  nav: [0.12, 0.18, 0.24, 0.3, 0.36, 0.42, 0.48] as const,
+  themeToggle: 0.54,
   auroraBlobs: [0.05, 0.1, 0.15] as const,
   introTitle: 0.05,
   introText: 0.2,

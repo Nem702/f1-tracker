@@ -34,5 +34,5 @@ export function useMediaQuery(query: string): boolean {
 /** ≤640px — the phone tier (see breakpoints.ts). */
 export const useIsPhone = (): boolean => useMediaQuery(PHONE_QUERY);
 
-/** ≤840px — the navbar collapses from inline row to hamburger drawer. */
+/** ≤1120px — the navbar collapses from inline row to hamburger drawer. */
 export const useIsNavCollapsed = (): boolean => useMediaQuery(NAV_QUERY);

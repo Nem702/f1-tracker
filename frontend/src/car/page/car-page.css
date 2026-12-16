@@ -1,0 +1,242 @@
+/* The /car page. Page chrome comes from index.css (shell, navbar, eyebrow,
+   title, lead, footer); this file adds the page's width and the car card.
+   The drawing's own CSS arrives with the drawing (virtual:car-drawing),
+   every rule inside .car. */
+
+.car-page {
+  width: 100%;
+  max-width: 1280px;
+  margin: 0 auto;
+}
+
+.car-page__header {
+  max-width: 760px;
+  padding: var(--space-7) 0 var(--space-6);
+}
+
+.car-page__header .view__title {
+  margin-top: 6px;
+}
+
+@media (max-width: 640px) {
+  .car-page__header {
+    padding: var(--space-5) 0 var(--space-5);
+  }
+}
+
+/* ---------- the car card ---------- */
+/* Dark in both modes, like the countdown card: the drawing's light greys
+   are made for this background, so the card's colours are fixed here.
+   Only the shadow (--shadow-card) follows the page's mode. */
+.car-figure {
+  --car-yellow: #ffd24a; /* the drawing's moving parts */
+  --car-blue: #15489c; /* the drawing's blueprint windows */
+  position: relative;
+  padding: var(--space-4) var(--space-4) var(--space-3);
+  border-radius: var(--radius-feature);
+  border: 1px solid rgba(255, 255, 255, 0.12);
+  background: radial-gradient(80% 90% at 50% 0%, #232935, #121317);
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.06),
+    var(--shadow-card);
+  color: #f2f4f7;
+}
+
+.car-figure__bar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-2) var(--space-3);
+}
+
+.car-seg--view {
+  margin-left: auto;
+}
+
+/* Segmented switches and the See-through toggle share one button recipe. */
+.car-seg {
+  display: inline-flex;
+  padding: 3px;
+  border-radius: var(--radius-pill);
+  background: rgba(255, 255, 255, 0.06);
+  border: 1px solid rgba(255, 255, 255, 0.12);
+}
+
+.car-seg button,
+.car-toggle {
+  min-height: 40px;
+  padding: 0 16px;
+  border: 0;
+  border-radius: var(--radius-pill);
+  font: inherit;
+  font-size: 14px;
+  font-weight: 550;
+  white-space: nowrap;
+  color: #c9d0d9;
+  background: transparent;
+  cursor: pointer;
+  transition:
+    background-color 0.2s ease,
+    color 0.2s ease;
+}
+
+.car-seg button:hover,
+.car-toggle:hover {
+  color: #fff;
+}
+
+.car-seg button:focus-visible,
+.car-toggle:focus-visible {
+  outline: 2px solid #fff;
+  outline-offset: 2px;
+}
+
+/* Each switch wears the colour of what it shows: yellow moves, blue is
+   looking inside, grey is just turning the car. */
+.car-seg--mode button[aria-pressed="true"] {
+  color: #1a1500;
+  background: var(--car-yellow);
+  font-weight: 650;
+}
+
+.car-toggle {
+  border: 1px solid rgba(255, 255, 255, 0.2);
+}
+
+.car-toggle[aria-pressed="true"] {
+  color: #fff;
+  background: var(--car-blue);
+  border-color: rgba(255, 255, 255, 0.55);
+  font-weight: 650;
+}
+
+.car-seg--view button[aria-pressed="true"] {
+  color: #fff;
+  background: rgba(255, 255, 255, 0.16);
+  font-weight: 650;
+}
+
+/* The drawing. --k scales its line widths, --bt hides the small detail
+   (fasteners, weave) that only reads in close-ups. */
+.car-figure__defs {
+  position: absolute;
+  width: 0;
+  height: 0;
+  overflow: hidden;
+}
+
+.car-figure .car {
+  --k: 0.8;
+  --bt: 0;
+  margin: var(--space-3) calc(-1 * var(--space-2)) 0;
+}
+
+.car-figure__view[hidden] {
+  display: none;
+}
+
+.car-figure__foot {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: var(--space-2) var(--space-5);
+  padding: var(--space-2) var(--space-1) 0;
+}
+
+.car-figure__caption {
+  flex: 1 1 320px;
+  margin: 0;
+  font-size: 14px;
+  line-height: 1.5;
+  color: #c9d0d9;
+}
+
+.car-figure__key {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-1) var(--space-4);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  font-size: 13px;
+  color: #9aa4b1;
+}
+
+.car-figure__key li {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-2);
+}
+
+.car-figure__key li[data-off] {
+  visibility: hidden;
+}
+
+.car-figure__swatch {
+  width: 12px;
+  height: 12px;
+  border-radius: 3px;
+  border: 1px solid rgba(255, 255, 255, 0.7);
+}
+
+.car-figure__swatch--moves {
+  background: var(--car-yellow);
+}
+
+.car-figure__swatch--inside {
+  background: var(--car-blue);
+}
+
+.car-page__footer {
+  margin-top: var(--space-7);
+}
+
+@media (max-width: 900px) {
+  .car-figure .car {
+    --k: 0.6;
+  }
+}
+
+/* Phone: the switches take full rows, with 44px touch targets. */
+@media (max-width: 640px) {
+  .car-figure {
+    padding: var(--space-3) var(--space-3) var(--space-3);
+    border-radius: var(--radius-md);
+  }
+
+  .car-figure .car {
+    --k: 0.38;
+    /* Edge to edge: the drawing has its own margin around the car. */
+    margin: var(--space-3) calc(-1 * var(--space-3)) var(--space-1);
+  }
+
+  .car-seg--mode {
+    flex: 1 1 100%;
+  }
+
+  /* Both captions take two lines here; keep the room for two. */
+  .car-figure__caption {
+    min-height: 3em;
+  }
+
+  .car-seg--mode button {
+    flex: 1;
+  }
+
+  .car-seg button,
+  .car-toggle {
+    min-height: 44px;
+    padding: 0 12px;
+  }
+
+  .car-seg--view {
+    margin-left: auto;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .car-figure .car .x {
+    transition: none;
+  }
+}
