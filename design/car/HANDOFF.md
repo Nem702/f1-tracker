@@ -2,7 +2,8 @@
 
 For the chat that finishes phase 4. The plan is `PLAN-car-page.md` in the repo root.
 
-**State (2026-12-15):** fix step 1 (precision) is done and approved by Nems. Next is step 2, the lighter car.
+**State (2026-12-15):** fix steps 1 (precision), 2 (lighter car) and 3 (tyre marks) are done and approved by Nems.
+Next is step 4, more detail.
 Phase 4 as a whole is not approved yet.
 
 ## Fix these, in this order
@@ -25,19 +26,20 @@ See `approved-precision.png`. All ten faults in the old table are fixed, plus a 
 
 Left for step 4: the two rear suspension arms in the engine window still end at the bodywork, and the gearbox is nearly empty.
 
-### 2. Lighter car (his point 2, he chose this over a new background)
-- Keep the dark background. Make the car lighter.
-- Contrast with the background now (1 = identical): body top 3.2-4.1, body middle 1.3-1.6, body low
-  1.1-1.2, carbon 1.0-1.6, dark parts 1.0-1.3.
-- Change `gPanel`, `gPanelT`, `gCarbon`, `gPlate` and `.dark` in `drawing.ts`. The main cause is on top of
-  them: blurred near-black shapes (`#05070a`, opacity .5 to .62) over the body, engine cover and sidepod.
-- Aim for at least 2 in the middle and about 1.6 at the bottom, and keep the light-to-dark shading, so it
-  still looks round. Show him one picture before going on.
+### 2. Lighter car: done, approved 2026-12-15
+See `approved-lighter-car.png` (it also shows step 3). The background is unchanged.
+- Contrast with the background (1 = identical, typical value for the body): top 2.4 to 5.6, middle 1.6 to 3.5, bottom 1.1 to 2.0.
+- `LOW` in `drawing.ts` is the colour of the soft shade low on the body. It was near-black, which is what sank the car into the
+  background. Don't go darker than that.
+- The greys are in `defs` and `css` in `drawing.ts`: `gPanel` and `gPanelT` (body), `gCarbon`, `gCarbonT` (big flat parts from
+  above, same light on both halves), `gPlate`, `gHalo`, `gFlap`, `gFlapF`, `gLip` (wheel ring), `.dark`.
+- `.ln` is lighter now, or the panel lines disappear on the light body. Tyres and wheels keep the old line colour (`.whl`, `.tln`).
+- The light colour showed a gap of 15 mm between chassis and floor edge. Closed in `shapes.ts`, with a new check in `checks.ts`.
 
-### 3. Tyre sidewall shine (his point 4)
-- He means the sidewalls: the bright white marks, `.fls` in `drawing.ts`, drawn by `flash()` in `wheels.ts`.
-- He said at least 50% less, maybe gone completely. Show both versions side by side and let him pick.
-- The light band on the tyres in the top view is not what he means.
+### 3. Tyre sidewall shine: done, approved 2026-12-15
+- He picked the thin grey marks over no marks at all: same pattern, half as wide, matte grey, about 93% less bright.
+- The shape is `flash()` in `wheels.ts`, the colour `.fls` in `drawing.ts`.
+- The light band on the tyres in the top view was never what he meant.
 
 ### 4. More detail (his points 1 and 5)
 - **Blueprint:** gearbox almost empty, fuel tank and air duct only a few lines, wing windows mostly empty
@@ -45,6 +47,7 @@ Left for step 4: the two rear suspension arms in the engine window still end at 
   driveshaft, inner mounts for the two rear suspension arms, suspension rocker, hydraulics, wing actuator, spars inside the wing.
 - **Outside:** he asked for more detail on the whole car. Suggestions: carbon edges, duct lips, panel
   fasteners, floor edge, brake duct, rear winglet.
+- Where the suspension arms meet the body there's a plain dark disc (`.boot`). It shows more on the light car: draw a real opening.
 - Detail last: on misaligned parts it only makes the faults easier to see.
 
 ## Files
@@ -62,10 +65,11 @@ In `frontend/`:
 - `node scripts/car-preview.ts page.html` makes one page with both views, close-ups and buttons.
 - `node scripts/car-shots.mjs folder` makes pictures, including zooms on the blueprint parts. Look at the
   zooms every time: the faults above only show there.
-- `npm test` runs the rulebook and fit checks (`scripts/carRules.test.ts`, 202 tests). Also run `npm run lint` and `npm run build`.
+- `npm test` runs the rulebook and fit checks (`scripts/carRules.test.ts`, 203 tests). Also run `npm run lint` and `npm run build`.
 
 Pictures in this folder:
 - `approved-*.png`: approved in phases 1 to 3. `approved-precision.png`: step 1 of the fix round.
+  `approved-lighter-car.png`: steps 2 and 3, the newest look.
 - `phase-4-first-try.png`: what he rejected. `phase-4-misaligned.png`: zooms of the faults.
   Delete both when phase 4 is approved.
 
@@ -132,3 +136,4 @@ To save context: open image links directly and take a picture. Don't open whole 
 - Limits are not only maximums. Some areas must be hidden by bodywork: `SIDE_MIN` in `ruleBoxes.ts`.
 - A blurred, nearly flat line gets cut off by its filter. Give the filter a fixed area (`#bU` in `drawing.ts`).
 - Asked to choose, he wants whatever is most realistic.
+- A change of colour can show old faults: gaps that were dark on dark. Look at every close-up again after one.

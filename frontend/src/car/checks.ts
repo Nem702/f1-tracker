@@ -19,6 +19,13 @@ const wheelHeights = (["front", "rear"] as const).map((axle): Check => ({
   detail: String(WHEEL_Z[axle]),
 }));
 
+/** On a light car a gap here shows as a dark strip: the chassis ends 1 mm above the floor edge, its lowest allowed point. */
+const bodyMeetsFloor = (): Check => {
+  const low = S.body.pts.filter(([x, z]) => x > 1070 && z < 100), gap = Math.min(...low.map((q) => q[1])) - Math.max(...S.floorEdge.pts.map((q) => q[1]));
+  const back = Math.max(...low.map((q) => q[0])), cover = Math.min(...S.cover.pts.filter((q) => q[1] <= 75).map((q) => q[0]));
+  return { name: "chassis, floor edge and engine cover leave no gap", ok: gap <= 1 && cover - back <= 0.5, detail: `${gap} mm above the floor, ends ${back}, cover starts ${cover}` };
+};
+
 export const allChecks = (): Check[] => [
   ...shapeChecks(),
   ...detailChecks(),
@@ -29,6 +36,7 @@ export const allChecks = (): Check[] => [
   ...windowChecks(),
   ...wheelHeights,
   ...wheelChecks(),
+  bodyMeetsFloor(),
   straight("side view: edges are level or clearly sloped", Object.fromEntries(Object.entries(S).flatMap(([name, s]) => ("edges" in s ? [[name, s]] : [])))),
   straight("floor details: edges are level or clearly sloped", { ...Object.fromEntries(boardSide.map((b, i) => [`floor board ${i + 1}`, b])), floorRise, floorCorner }),
 ];
