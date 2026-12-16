@@ -1,17 +1,20 @@
 // Second layer on the main shapes: panel gaps, cooling slots, fasteners, wing elements,
-// suspension, floor edges. Millimetres, same axes as car-shapes.mjs. Inner workings
-// (blueprint windows, moving flaps) are NOT here: those belong to phases 2 to 4.
-import { S, curve, both, tube } from "./car-shapes.mjs";
-import { rounded, path, inside } from "./rear-wing.mjs";
-const f = (v) => +v.toFixed(1), R = (n, fn) => Array.from({ length: n }, (_, i) => fn(i)).join("");
-const ln = (d, c = "ln") => `<path class="${c}" d="${d}"/>`;
-const line = (pts, c = "ln") => ln(curve(pts, false).d, c);
+// suspension, floor edges. Millimetres, same axes as shapes.ts. The blueprint windows are in windows.ts.
+import type { Check, Pt, Shape } from "./types.ts";
+import { FLAPS_TOP, S, T, curve, tube } from "./shapes.ts";
+import { WHEEL_Z } from "./ruleBoxes.ts";
+import { rounded, path, inside } from "./rearWing.ts";
+import { armsSide, armsTop, shaftTop, DRUM_R } from "./suspension.ts";
+import { WALL, MOUSE_HOLE, BOAT_TAIL, WINGLET, WINGLET_SLATS, FENCE, DUCT_TOP, CORNER_SLOTS } from "./rearCorner.ts";
+const f = (v: number) => +v.toFixed(1), R = (n: number, fn: (i: number) => string) => Array.from({ length: n }, (_, i) => fn(i)).join("");
+const ln = (d: string, c = "ln") => `<path class="${c}" d="${d}"/>`;
+const line = (pts: readonly Pt[], c = "ln") => ln(curve(pts, false).d, c);
 /** A panel gap: a dark cut with a light lower edge. */
-const gap = (pts) => { const d = curve(pts, false).d; return ln(d, "cut") + ln(d, "ln"); };
-const bolt = (x, z, r = 4) => `<g class="bt"><circle cx="${x}" cy="${-z}" r="${f(r * 0.7)}"/></g>`;
-const bolts = (list, r) => list.map(([x, z]) => bolt(x, z, r)).join("");
-const shape = (cls, s) => `<path class="${cls}" d="${s.d}"/>`;
-const at = (t, a, b) => a + (b - a) * t;
+const gap = (pts: readonly Pt[]) => { const d = curve(pts, false).d; return ln(d, "cut") + ln(d, "ln"); };
+const bolt = (x: number, z: number, r = 4) => `<g class="bt"><circle cx="${x}" cy="${-z}" r="${f(r * 0.7)}"/></g>`;
+const bolts = (list: readonly Pt[], r?: number) => list.map(([x, z]) => bolt(x, z, r)).join("");
+const shape = (cls: string, s: Shape) => `<path class="${cls}" d="${s.d}"/>`;
+const at = (t: number, a: number, b: number) => a + (b - a) * t;
 
 // ---- cooling slots: must sit in RV-BW-APERTURE (Art. 18) ----------------------------
 export const APERTURE = { side: [[1400, 375], [2600, 375], [2600, 700], [1400, 700]], top: [[1400, 380], [2600, 80], [2600, 400], [1750, 600], [1400, 600]] };
@@ -29,20 +32,27 @@ export const camTop = curve([[-444, 196], [-424, 212], [-360, 216], [-290, 208],
 // ---- floor board: up to three sections (C3.5.5) ---------------------------------------
 export const boardSide = [
   curve([[668, 196, 1], [666, 252, 1], [672, 338], [694, 358], [860, 360], [1040, 342], [1180, 268], [1300, 196, 1]]),
-  curve([[676, 138, 1], [690, 186, 1], [1306, 188, 1], [1332, 160, 1], [1334, 138, 1]]),
-  curve([[686, 78, 1], [680, 108], [696, 130, 1], [1334, 130, 1], [1338, 84, 1]]),
+  curve([[676, 138, 1], [690, 188, 1], [1306, 188, 1], [1332, 160, 1], [1334, 138, 1]]),
+  curve([[686, 78, 1], [680, 108], [696, 130, 1], [1334, 130, 1], [1338, 78, 1]]),
 ];
 
 // ---- floor: raised front part (Art. 4) and rear corner (Art. 10) ------------------------
-export const floorRise = curve([[1112, 74, 1], [1116, 108], [1160, 118], [1340, 113], [1580, 92], [1775, 75, 1]]);
-export const floorCorner = curve([[2580, 74, 1], [2596, 84, 1], [3056, 84, 1], [3062, 74, 1]]);
+export const floorRise = curve([[1112, 74, 1], [1116, 108], [1160, 118], [1340, 113], [1580, 92], [1775, 74, 1]]);
+export const floorCorner = curve([[2580, 74, 1], [2596, 84, 1], [3055.3, 84, 1], [3058, 74, 1]]); // its end lines up with the floor edge
+
+/** The light line along the nose. The front wing window carries it on, so it's one line. */
+export const NOSE_LINE = curve([[-1150, 204], [-700, 322], [-200, 446], [300, 520], [700, 548], [1060, 552]], false);
+
+/** Lines that run on inside the rear window: the tail's top edge and the crease in the endplate. The endplate trims the crease. */
+export const TAIL_LINE = "M3650 -440C3740 -410 3800 -360 3840 -350L4100 -338";
+export const CREASE = "M3887 -254C3920 -420 3960 -560 4152 -608M3905 -254C3938 -414 3980 -540 4152 -587";
 
 const halo = [[980, 712, 26], [1260, 860, 29], [1480, 833, 29], [1690, 789, 31]];
-const across = ([x, z, h], [nx, nz]) => ln(`M${f(x - nx * h)} ${f(-(z - nz * h))}L${f(x + nx * h)} ${f(-(z + nz * h))}`);
+const across = ([x, z, h]: Pt, [nx, nz]: Pt) => ln(`M${f(x - nx * h)} ${f(-(z - nz * h))}L${f(x + nx * h)} ${f(-(z + nz * h))}`);
 
 export const side = {
   nose: gap([[-1082, 254], [-1096, 214], [-1094, 176], [-1084, 142]]) + gap([[-214, 523], [-226, 430], [-226, 320], [-212, 218]])
-    + line([[-1150, 204], [-700, 322], [-200, 446], [300, 520], [700, 548], [1060, 552]]) + line([[-190, 512], [200, 570], [600, 606], [1000, 616]])
+    + ln(NOSE_LINE.d) + line([[-190, 512], [200, 570], [600, 606], [1000, 616]])
     + gap([[420, 590], [424, 520], [440, 480], [520, 470], [700, 478], [760, 496], [772, 560], [768, 622]])
     + bolts([[-240, 500], [-244, 440], [-244, 370], [-238, 300], [-232, 246], [-196, 500], [-200, 440], [-198, 300], [448, 560], [470, 500], [600, 492], [720, 508], [744, 590]])
     + line([[860, 206], [870, 320], [900, 430], [960, 500], [1060, 530]]) + shape("carbon", camSide) + `<circle class="lens" cx="-428" cy="-385" r="9"/>`
@@ -77,12 +87,19 @@ export const side = {
   floorBoard: boardSide.map((s) => shape("carbon", s)).join("") + `<path class="vane" d="${curve([[664, 92, 1], [662, 250, 1], [670, 340], [692, 358, 1], [756, 360, 1], [748, 250], [752, 92, 1]]).d}"/>`
     + line([[776, 340], [900, 342], [1030, 322], [1160, 252], [1262, 204]]) + ln("M700 -118H1330M704 -174H1322") + ln("M960 -356V-200M1120 -300V-200")
     + bolts([[712, 330], [712, 280], [712, 170], [712, 112], [980, 330], [980, 226], [1140, 226]], 3.4),
-  diffuser: ln("M3632 -236V-84M3662 -243V-90M3600 -226V-74M3360 -190L3550 -150L3700 -112"),
-  tail: ln("M3650 -440C3740 -410 3800 -360 3840 -350L4100 -338") + ln("M3960 -362V-198M3972 -361V-198M3840 -190C3900 -216 4000 -226 4116 -230") + bolts([[3948, 340], [3948, 222], [3984, 340], [3984, 222]], 3.4)
+  // A soft shadow where each arm leaves the bodywork.
+  arms: (axle: "front" | "rear") => armsSide[axle].map((a) => `<ellipse class="boot" cx="${f(a.at[0])}" cy="${f(-a.at[1])}" rx="17" ry="18"/>` + arm(a.low ? "arm lo" : "arm", a.shape)).join(""),
+  boatTail: shape("dark", BOAT_TAIL) + ln("M3060 -30C3300 -50 3500 -130 3696 -206"),
+  diffuser: shape("carbon", WALL) + shape("hole", MOUSE_HOLE) + line([[2990, 104], [3052, 154], [3130, 170], [3300, 190], [3500, 213], [3736, 237]]) + line([[3092, 48], [3455, 49], [3540, 65], [3640, 90], [3712, 112]])
+    + bolts([[3080, 90], [3080, 150], [3290, 110], [3290, 176], [3480, 80], [3480, 200], [3570, 120]], 3.4),
+  winglet: shape("carbon", WINGLET) + WINGLET_SLATS.map((s) => ln(s.d, "fd")).join("") + bolts([[3660, 210], [3660, 120], [3750, 90]], 3),
+  // Brake drum and the fence beside the tyre. The rear wheel covers both.
+  brake: shape("carbon", FENCE) + `<circle class="carbon" cx="3400" cy="${-WHEEL_Z.rear}" r="${DRUM_R}"/>` + [208, 150, 84].map((q) => `<circle class="ln" cx="3400" cy="${-WHEEL_Z.rear}" r="${q}"/>`).join("") + `<circle class="hub" cx="3400" cy="${-WHEEL_Z.rear}" r="46"/><circle class="nut" cx="3400" cy="${-WHEEL_Z.rear}" r="27"/>`,
+  tail: ln(TAIL_LINE) + ln("M3960 -362V-198M3972 -361V-198M3840 -190C3900 -216 4000 -226 4116 -230") + bolts([[3948, 340], [3948, 222], [3984, 340], [3984, 222]], 3.4)
     + `<circle class="hole" cx="4072" cy="-284" r="10"/><g class="lt">${R(9, (i) => `<rect x="4104" y="${f(-346 + i * 14.4)}" width="13" height="11.6" rx="2"/>`)}</g>`,
-  rearPod: ln("M3606 -914C3670 -926 3750 -922 3816 -908M3662 -882C3656 -904 3656 -930 3662 -953") + bolts([[3638, 902], [3700, 896], [3750, 900]], 3.4),
-  rearEndplate: `<g clip-path="url(#cEnd)"><path class="shade" d="M3640 -900L3578 -812V-728L3812 -250H3500V-900Z"/><path class="shade" d="M3906 -265C3938 -414 3980 -540 4142 -584L4160 -240H3900Z"/></g>`
-    + ln(path(rounded([[3650, 876], [3578, 812, 34], [3578, 730, 66], [3812, 258]]), false)) + ln("M3890 -268C3920 -420 3960 -560 4146 -606", "fd") + ln("M3908 -272C3938 -414 3980 -540 4142 -584", "fd")
+  rearPod: ln("M3606 -894C3670 -906 3750 -902 3816 -888M3662 -862C3656 -884 3656 -910 3662 -933") + bolts([[3638, 898], [3700, 896], [3750, 896]], 3.4),
+  rearEndplate: `<g clip-path="url(#cEnd)"><path class="shade" d="M3640 -900L3578 -812V-728L3812 -250H3500V-900Z"/><path class="shade" d="M3905 -254C3938 -414 3980 -540 4152 -587L4160 -240H3900Z"/>${ln(CREASE, "fd")}</g>`
+    + ln(path(rounded([[3650, 876], [3578, 812, 34], [3578, 730, 66], [3812, 258]]), false))
     + ln("M4116 -874V-648M3640 -870H4116") + `<g class="lt">${R(8, (i) => `<rect x="4122.5" y="${f(-(857 - i * 14.6))}" width="14" height="12" rx="2"/>`)}</g>`
     + bolts([[3626, 866], [3730, 866], [3840, 866], [3960, 866], [4090, 866], [3566, 792], [3566, 742], [3806, 303], [3822, 290]], 3.6),
 };
@@ -97,29 +114,28 @@ export const DUCT = {
 };
 
 // ---- top view -------------------------------------------------------------------------
-const twice = (s) => `${s}<g transform="scale(1 -1)">${s}</g>`;
-const tl = (pts, c) => line(pts.map(([x, y]) => [x, -y]), c); // keep +y down, drawn half is +y
-const tgap = (pts) => gap(pts.map(([x, y]) => [x, -y]));
-const tb = (list, r) => bolts(list.map(([x, y]) => [x, -y]), r);
-const down = (s) => `<g transform="scale(1 -1)">${s}</g>`;
-/** A suspension arm: a tapered, wing-shaped link between two points. */
-const link = (a, b, w0, w1, cls = "arm") => {
-  const s = tube([[...a, w0], [at(0.5, a[0], b[0]), at(0.5, a[1], b[1]), (w0 + w1) / 2], [...b, w1]]);
-  return down(`<path class="${cls}" d="${s.d}"/>` + ln(`M${a[0]} ${-a[1]}L${b[0]} ${-b[1]}`));
-};
+const twice = (s: string) => `${s}<g transform="scale(1 -1)">${s}</g>`;
+const tl = (pts: readonly Pt[], c?: string) => line(pts.map(([x, y]) => [x, -y]), c); // keep +y down, drawn half is +y
+const tgap = (pts: readonly Pt[]) => gap(pts.map(([x, y]) => [x, -y]));
+const tb = (list: readonly Pt[], r?: number) => bolts(list.map(([x, y]) => [x, -y]), r);
+const down = (s: string) => `<g transform="scale(1 -1)">${s}</g>`;
+/** An arm: its blade, with a light ridge along the middle. */
+const arm = (cls: string, s: Shape, ridge?: Shape) => shape(cls, s) + (ridge ? ln(ridge.d, "ridgeline") : "");
+const armsFromAbove = (axle: "front" | "rear") => armsTop[axle].map((a) => arm(a.low ? "arm lo" : "arm", a.shape, a.ridge)).join("");
 export const top = {
-  suspension: twice(
-    link([-250, 110], [-30, 660], 17, 13, "arm lo") + link([360, 150], [40, 660], 17, 13, "arm lo") + link([-130, 120], [-96, 655], 12, 10, "arm lo")
-    + link([-190, 120], [0, 648], 19, 14) + link([290, 150], [16, 648], 19, 14) + link([150, 150], [30, 610], 12, 11)
-    + link([2960, 220], [3360, 570], 18, 14, "arm lo") + link([3600, 100], [3440, 566], 17, 13, "arm lo") + link([3400, 96], [3400, 560], 24, 24, "shaft")
-    + link([3150, 205], [3290, 562], 11, 10, "arm lo")
-    + link([3060, 210], [3380, 560], 20, 15) + link([3540, 90], [3420, 560], 18, 14) + link([3220, 200], [3400, 520], 12, 11)),
-  duct: (x, y) => `<rect class="carbon" x="${x - 160}" y="${y - 46}" width="320" height="50" rx="16"/>` + ln(`M${x - 150} ${y - 16}H${x + 150}`) + `<path class="slit" d="M${x - 136} ${y - 40}h70l-12 16h-58z"/>` + R(4, (i) => ln(`M${x + 10 + i * 32} ${y - 40}v18`)),
+  frontSuspension: twice(down(armsFromAbove("front"))),
+  rearSuspension: twice(down(shape("shaft", shaftTop) + ln("M3400 -100V-560", "ridgeline") + armsFromAbove("rear"))),
+  // Rear brake duct, seen from above, drawn like the front one: drum, duct, fence.
+  rearDuct: (x: number, y: number) => {
+    const m = (pts: readonly Pt[]) => curve(pts.map(([a, b, c]) => [x + a, -(y + b), c])).d;
+    return `<path class="carbon" d="${m(DUCT_TOP.drum)}"/><path class="carbon" d="${m(DUCT_TOP.body)}"/><path class="slit" d="${m(DUCT_TOP.inlet)}"/><path class="slit" d="${m(DUCT_TOP.outlet)}"/>`
+      + ln(`M${x - 176} ${y - 88}C${x - 90} ${y - 64} ${x + 20} ${y - 50} ${x + 190} ${y - 74}`) + `<path class="vane" d="${m(DUCT_TOP.fence)}"/>`;
+  },
   // Front brake duct, seen from above: the drum reaches into the wheel, an upright fence
   // stands between wheel and suspension, with the inlet at the front and the outlet behind.
   // x is the axle, y the tyre's inner face.
-  frontDuct: (x, y) => {
-    const m = (pts) => curve(pts.map(([a, b, c]) => [x + a, -(y + b), c])).d;
+  frontDuct: (x: number, y: number) => {
+    const m = (pts: readonly Pt[]) => curve(pts.map(([a, b, c]) => [x + a, -(y + b), c])).d;
     return `<path class="carbon" d="${m([[-176, 4, 1], [-168, -16], [-120, -24], [120, -24], [176, -16], [190, 4, 1]])}"/>`
       + `<path class="carbon" d="${m(DUCT.scoop)}"/><path class="slit" d="${m(DUCT.inlet)}"/>` + ln(`M${x - 140} ${y - 62}C${x - 80} ${y - 56} ${x} ${y - 42} ${x + 130} ${y - 44}`)
       + `<path class="vane" d="${m(DUCT.fence)}"/>` + `<path class="slit" d="${m(DUCT.outlet)}"/>`
@@ -127,7 +143,6 @@ export const top = {
   },
   frontWing: twice(
     "" + tl([[-1226, 60], [-1150, 290], [-1060, 520], [-1012, 655]])
-    + tl([[-700, 132], [-590, 322], [-518, 446], [-518, 650]])
     + R(2, (i) => { const y = 310 + i * 190, x = -900 + i * 90; return `<path class="vane" d="M${x} ${y - 5}L${x + 210} ${y - 3}L${x + 222} ${y + 4}L${x} ${y + 5}Z"/>`; })
     + `<path class="carbon" d="${curve([[-1090, -112, 1], [-960, -116, 1], [-952, -138, 1], [-1080, -138, 1]]).d}"/>`
     + tb([[-1130, 300], [-1060, 480], [-900, 300], [-816, 480], [-740, 300], [-620, 480]], 3.4)),
@@ -149,26 +164,31 @@ export const top = {
   halo: ln(curve([[1880, 262], [1800, 290], [1660, 304], [1480, 292], [1314, 244], [1202, 158], [1160, 60], [1156, 0], [1160, -60], [1202, -158], [1314, -244], [1480, -292], [1660, -304], [1800, -290], [1880, -262]], false).d, "glint") + twice(ln("M1478 250L1482 306M1660 261V319M1236 128L1194 172") + bolts([[1560, 284], [1740, 283]], 3.4)) + ln("M960 -19V19M880 0H1130"),
   mirror: twice(`<path class="glass" d="M1140 480L1152 490L1216 660L1204 670Z"/>` + ln("M1086 486L1150 664") + `<path class="carbon" d="M1170 560L1190 556L1330 566L1330 576L1192 576Z"/>`),
   floor: twice(tgap([[1300, 660], [1310, 720], [1300, 758]]) + tgap([[2100, 590], [2110, 680], [2100, 732]]) + tl([[1140, 742], [1900, 722], [2660, 694], [3030, 680]]) + tl([[1140, 720], [1900, 700], [2500, 680]])
-    + R(6, (i) => `<path class="slit" d="M${1360 + i * 74} 742l52 -22h14l-50 22z"/>`) + R(7, (i) => `<path class="slit" d="M${2560 + i * 62} ${f(708 - i * 2.3)}l26 -84h13l-24 84z"/>`)
-    + tb([[1180, 700], [1270, 700], [1340, 700], [2070, 700], [2140, 700], [2300, 640], [2460, 560], [2500, 690], [2640, 480], [2900, 400], [3000, 560], [3030, 450]]) + tl([[2400, 500], [2700, 420], [3040, 340]])
-    + ln("M3420 170L3690 190M3420 250L3690 276M3340 340H3690") + tl([[3664, 0], [3664, 356]]) + tl([[3090, 396], [3230, 374], [3690, 374 - 12]])),
+    + R(6, (i) => `<path class="slit" d="M${1360 + i * 74} 742l52 -22h14l-50 22z"/>`)
+    + CORNER_SLOTS.map((s) => down(shape("slit", s))).join("") + tl([[2604, 690], [2618, 640], [2680, 606], [2840, 596], [3052, 590]])
+    + tb([[1180, 700], [1270, 700], [1340, 700], [2070, 700], [2140, 700], [2300, 640], [2460, 560], [2500, 690], [2640, 480], [2900, 400], [3000, 540], [3030, 450]]) + tl([[2400, 500], [2700, 420], [3040, 340]])
+    + ln("M3346 170L3690 190M3346 262L3690 276M3340 345H3690") + tl([[3664, 0], [3664, 356]]) + tl([[3090, 396], [3230, 374], [3690, 374 - 12]])),
   board: twice([
     [[664, 880, 1], [700, 884], [822, 886, 1], [1346, 747, 1], [1346, 741, 1], [820, 872], [700, 868], [664, 866, 1]],
     [[664, 850, 1], [740, 852], [880, 846], [1346, 735, 1], [1346, 729, 1], [870, 830], [740, 836], [664, 836, 1]],
     [[664, 818, 1], [760, 820], [900, 806], [1346, 722, 1], [1346, 715, 1], [890, 792], [752, 804], [664, 804, 1]],
   ].map((q) => down(shape("carbon", curve(q)))).join("")),
-  boardStay: twice(link([700, 190], [716, 812], 9, 9, "arm lo")),
+  boardStay: twice(down(shape("arm lo", tube([[700, 190, 9], [708, 501, 9], [716, 812, 9]])))),
   tail: ln("M3960 -78V78M3972 -77V77M3480 -110H3640M3480 110H3640") + `<g class="lt">${R(6, (i) => `<rect x="4102" y="${-41 + i * 14}" width="13" height="11.6" rx="2"/>`)}</g>` + `<path class="carbon" d="M3350 -56H3790A9 56 0 0 1 3790 56H3350Z"/><ellipse class="hole" cx="3791" cy="0" rx="9" ry="55"/>` + ln("M3460 -56V56M3472 -56V56"),
-  rearWing: twice(tl([[3590, 0], [3590, 530]]) + tl([[3846, 0], [3846, 530]]) + tl([[3950, 0], [3950, 530]]) + tl([[4010, 0], [4010, 530]]) + tb([[3610, 480], [3610, 300], [3610, 120], [3800, 500], [3990, 500]], 3.4)
-    + `<rect class="carbon" x="3600" y="62" width="220" height="16" rx="7"/>`) + `<rect class="vane" x="3800" y="-9" width="180" height="18" rx="7"/>`,
+  rearWing: twice(tl([[3590, 0], [3590, 530]]) + tb([[3610, 480], [3610, 300], [3610, 120], [3790, 500]], 3.4)
+    + `<rect class="carbon" x="3600" y="62" width="220" height="16" rx="7"/>`),
+  flapRod: `<rect class="vane" x="3800" y="-8" width="186" height="16" rx="7"/>`,
+  rearEndplateFoot: twice(down(shape("plate", T.rearEndplateFoot))),
+  rearFlaps: FLAPS_TOP.rear.map((s, i) => shape("flap", s) + shape("flapon x", s) + ln(["M3834 -528V528", "M3938 -528V528M4012 -528V528"][i])),
+  frontFlaps: FLAPS_TOP.front.map((s) => twice(down(shape("flapF", s) + shape("flapon x", s)))),
   rearEndplate: twice(ln("M3590 548H4140M3590 562H4140") + `<g class="lt">${R(1, () => `<rect x="4122" y="543" width="14" height="26" rx="2"/>`)}</g>`),
-  tyre: (x, y, w) => `<rect x="${x - 338}" y="${y}" width="676" height="44" rx="22" fill="url(#sideWall)"/><rect x="${x - 338}" y="${y + w - 44}" width="676" height="44" rx="22" fill="url(#sideWall)"/>` + ln(`M${x - 346} ${y + 60}H${x + 346}M${x - 346} ${y + w - 60}H${x + 346}`, "ln f"),
+  tyre: (x: number, y: number, w: number) => `<rect x="${x - 338}" y="${y}" width="676" height="44" rx="22" fill="url(#sideWall)"/><rect x="${x - 338}" y="${y + w - 44}" width="676" height="44" rx="22" fill="url(#sideWall)"/>` + ln(`M${x - 346} ${y + 60}H${x + 346}M${x - 346} ${y + w - 60}H${x + 346}`, "ln f"),
 };
 
 // ---- checks ----------------------------------------------------------------------------
-export function detailChecks() {
-  const size = (p, k) => Math.max(...p.map((q) => q[k])) - Math.min(...p.map((q) => q[k]));
-  const all = (name, shapes, box) => { const bad = shapes.flatMap((s) => s.pts).filter((p) => !inside(box, p, 1)); return { name, ok: !bad.length, detail: bad.slice(0, 3).map((p) => p.map(Math.round)).join(" | ") }; };
+export function detailChecks(): Check[] {
+  const size = (p: readonly Pt[], k: number) => Math.max(...p.map((q) => q[k])) - Math.min(...p.map((q) => q[k]));
+  const all = (name: string, shapes: Shape[], box: readonly Pt[]) => { const bad = shapes.flatMap((s) => s.pts).filter((p) => !inside(box, p, 1)); return { name, ok: !bad.length, detail: bad.slice(0, 3).map((p) => p.map(Math.round)).join(" | ") }; };
   return [
     all("side: cooling slots in the aperture zone", slotsSide, APERTURE.side),
     all("top: cooling slots in the aperture zone", slotsTop, APERTURE.top),
