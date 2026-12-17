@@ -12,7 +12,7 @@ import { readdirSync, readFileSync } from "node:fs";
 import { fileURLToPath } from "node:url";
 
 import { css } from "../src/car/drawing.ts";
-import { scoped } from "./car-build.ts";
+import { SCOPE, scoped } from "./car-build.ts";
 
 const imports = (url: URL) => [...readFileSync(fileURLToPath(url), "utf8").matchAll(/^import[^"]*"([^"]+)"/gm)].map((m) => m[1]);
 
@@ -29,9 +29,11 @@ test("car page: pose.ts imports nothing, so it can't pull in the wing solver", (
   assert.deepEqual(imports(new URL("../src/car/pose.ts", import.meta.url)), []);
 });
 
-test("car page: every rule of the drawing's CSS sits inside .car", () => {
-  const selectors = [...scoped(css).matchAll(/(?:^|})([^{}]+)\{/g)].flatMap((m) => m[1].split(",").map((s) => s.trim()));
+test("car page: every rule of the drawing's CSS sits inside .car or a copy of a view", () => {
+  // Split on the commas between selectors, not the ones inside :where(...).
+  const selectors = [...scoped(css).matchAll(/(?:^|})([^{}]+)\{/g)].flatMap((m) => m[1].split(/,(?![^(]*\))/).map((s) => s.trim()));
   assert.ok(selectors.length > 100);
-  for (const s of selectors) assert.match(s, /^\.car(?![\w-])/, s);
-  assert.ok(scoped(css).includes(".car .carbon{"), ".carbon is a class of its own, not .car");
+  for (const s of selectors) assert.match(s, /^(\.car(?![\w-])|:where\(\.car( svg)?, #carSide, #carTop\) )/, s);
+  assert.ok(scoped(css).includes(`${SCOPE} .carbon{`), ".carbon is a class of its own, not .car");
+  assert.ok(scoped(css).includes(".car.see{"), "the See-through switch still sets --x on .car");
 });
