@@ -41,6 +41,11 @@ Since phase 5 it is on the site at `/car` (locally `localhost:5173/car`).
   those are too small, so an enlarged `<use>` copy of the engine window (`CLOSE_BOX`) shows under the car with their dots. Picking
   a part in the list lights its dot and turns the car so it shows.
 - The names in the preview's engine close-up and "wheel taken off" picture are only for review.
+- **Top speeds (phase 7):** `CarSpeeds.tsx`, one circuit at a time, each team's 2025 and 2026 as a ring and a dot on one scale.
+  The figures are in `src/car/page/speedData.ts`, written once by `scripts/car-speeds.ts` from OpenF1's car data (not the three
+  speed sensors in the lap data: they sit at fixed points and miss the top, by up to 36 km/h in 2026) and Jolpica's race results.
+  `speeds.ts` holds the types, the typical team (the median) and the scale, 60 km/h wide at every circuit.
+  `scripts/carSpeeds.test.ts` checks the data and pins five figures checked by hand against the raw data.
 
 ## Files
 Code is in `frontend/src/car/`, TypeScript.
@@ -58,6 +63,8 @@ In `frontend/`:
 - `node scripts/car-preview.ts page.html` makes one page with both views, close-ups and buttons.
 - `node scripts/car-shots.mjs folder` makes pictures, including zooms on the blueprint parts.
 - `node scripts/car-build.ts` prints the finished drawing as JSON; the site's build runs it.
+- `node scripts/car-speeds.ts` rewrites `src/car/page/speedData.ts` (about 4 minutes; downloads are kept in
+  `node_modules/.cache/car-speeds`). The site's build doesn't run it: both seasons are finished.
 - `npm test` runs the rulebook and fit checks (`scripts/carRules.test.ts`, 355 tests). Also run `npm run lint` and `npm run build`.
 
 Pictures in this folder: `approved-look.png`, `-whole-car`, `-front-end` and `-middle` are phases 1 to 3, `-precision`, `-lighter-car` and

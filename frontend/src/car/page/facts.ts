@@ -8,7 +8,19 @@
  * Wording must stay true after 2026: "2026" as a year, never "this season" or "last year".
  */
 
-export type SourceId = "fia" | "aero" | "rules12" | "tyres" | "pirelli" | "rims" | "unveil" | "split" | "wmsc";
+export type SourceId =
+  | "fia"
+  | "aero"
+  | "rules12"
+  | "tyres"
+  | "pirelli"
+  | "rims"
+  | "unveil"
+  | "split"
+  | "wmsc"
+  | "openf1"
+  | "jolpica"
+  | "teams";
 
 /** A piece of text: strings, and after a claim, the sources that back it. */
 export type Rich = (string | SourceId[])[];
@@ -85,6 +97,25 @@ export const SOURCES: Source[] = [
     site: "formula1.com",
     date: "23 Jun 2026",
     url: "https://www.formula1.com/en/latest/article/fias-wmsc-ratifies-f1-regulatory-changes-for-2027-and-2028.ACyRcPvBKo8LRiOleCSJU",
+  },
+  {
+    id: "openf1",
+    title: "OpenF1 API: car data and laps",
+    site: "OpenF1",
+    url: "https://openf1.org/docs/#car-data",
+  },
+  {
+    id: "jolpica",
+    title: "Jolpica F1 API: race results",
+    site: "Jolpica F1",
+    url: "https://github.com/jolpica/jolpica-f1/blob/main/docs/endpoints/results.md",
+  },
+  {
+    id: "teams",
+    title: "The family tree of Formula 1's 11 teams and how they came to be",
+    site: "formula1.com",
+    date: "1 Mar 2026",
+    url: "https://www.formula1.com/en/latest/article/the-family-tree-f1-11-teams-and-how-they-came-to-be.2QBA1PPMf0bC8mp2xxqZeq",
   },
 ];
 
@@ -284,6 +315,26 @@ export const OVERTAKE: { title: string; text: Rich }[] = [
       ["rules12"],
     ],
   },
+];
+
+// ---------- top speed ----------
+// The figures are in speedData.ts, written by scripts/car-speeds.ts. scripts/carSpeeds.test.ts
+// checks the counts in SPEED_LEAD against them.
+
+export const SPEED_TITLE = "Top speed, circuit by circuit";
+
+export const SPEED_LEAD: Rich = [
+  "The fastest each team went in the race, at the 21 circuits that held one in both 2025 and 2026. The typical team was faster at 15 of them and slower at 5.",
+  ["openf1"],
+];
+
+export const SPEED_NOTE: Rich = [
+  "Each team's number is the faster of its two cars, at any point from the start to the chequered flag. A car reports its speed about 3.7 times a second.",
+  ["openf1"],
+  " The typical team is the middle one when the teams are ranked by speed. Slipstream behind another car, the wind and the weather all change a top speed, so a few km/h either way means little. Teams and drivers are as each race's official result lists them.",
+  ["jolpica"],
+  " Audi bought Sauber, so its 2025 row is Sauber's. Cadillac's first season was 2026.",
+  ["teams"],
 ];
 
 export const DRAWING_NOTE: Rich = [

@@ -3,6 +3,7 @@ import { motion } from "framer-motion";
 import { useMode } from "../../hooks/useTheme";
 import { entrance } from "../../motion";
 import { DRAWING_NOTE, FACTS, OVERTAKE, SOURCES, SPLITS, SPLIT_LEAD, SPLIT_NOTE, engineShare, type Split } from "./facts";
+import { CarSpeeds } from "./CarSpeeds";
 import { Cite, RichText } from "./RichText";
 
 const reveal = { variants: entrance, initial: "hidden", whileInView: "show", viewport: { once: true, margin: "-80px" } } as const;
@@ -40,7 +41,8 @@ function SplitRow({ split }: { split: Split }) {
 }
 
 /** Below the car: the numbers that changed, where the power comes from, how overtaking works now,
- *  and every source. All words and numbers come from facts.ts. */
+ *  top speeds in 2025 and 2026, and every source. All words come from facts.ts; the speeds from
+ *  speedData.ts. */
 export function CarFacts() {
   const mode = useMode();
 
@@ -122,6 +124,12 @@ export function CarFacts() {
             </p>
           </motion.section>
         ))}
+      </div>
+
+      <div className="car-facts car-facts--wide">
+        <motion.section className="glass card car-facts__card" aria-labelledby="car-speeds-title" {...reveal}>
+          <CarSpeeds />
+        </motion.section>
       </div>
 
       <motion.section className="car-sources" aria-labelledby="car-sources-title" {...reveal}>
