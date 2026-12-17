@@ -1,5 +1,6 @@
 /* The /car page. Page chrome comes from index.css (shell, navbar, eyebrow,
-   title, lead, footer); this file adds the page's width and the car card.
+   title, lead, footer); this file adds the page's width, the car card with
+   its dots, the list of parts, and the facts and sources below them.
    The drawing's own CSS arrives with the drawing (virtual:car-drawing),
    every rule inside .car. */
 
@@ -40,6 +41,8 @@
     inset 0 1px 0 rgba(255, 255, 255, 0.06),
     var(--shadow-card);
   color: #f2f4f7;
+  /* Picking a part in the list scrolls the card into view: clear the navbar. */
+  scroll-margin-top: var(--navbar-clearance);
 }
 
 .car-figure__bar {
@@ -192,9 +195,439 @@
   margin-top: var(--space-7);
 }
 
+/* ---------- dots on the car ---------- */
+/* Each view's dots sit over its SVG, placed in percent of the drawing's
+   box (CarFigure.tsx), so they stay on their parts at any width. */
+.car-figure__view {
+  position: relative;
+}
+
+.car-dots {
+  position: absolute;
+  inset: 0;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  pointer-events: none;
+}
+
+.car-dot {
+  --d: 22px;
+  position: absolute;
+  display: grid;
+  place-items: center;
+  width: var(--d);
+  height: var(--d);
+  margin: calc(var(--d) / -2) 0 0 calc(var(--d) / -2);
+  border-radius: 50%;
+  font-size: 12px;
+  font-weight: 700;
+  line-height: 1;
+  font-variant-numeric: tabular-nums;
+  color: #101318;
+  background: #fff;
+  box-shadow:
+    0 0 0 2px rgba(16, 19, 24, 0.9),
+    0 2px 8px rgba(0, 0, 0, 0.55);
+  transition:
+    transform 0.2s ease,
+    opacity 0.2s ease;
+}
+
+/* One part lit: its dot grows, the others step back. */
+.car-dots[data-lit] .car-dot:not([data-lit]) {
+  opacity: 0.35;
+}
+
+.car-dot[data-lit] {
+  transform: scale(1.3);
+  box-shadow:
+    0 0 0 2px rgba(16, 19, 24, 0.9),
+    0 0 0 4px #fff,
+    0 2px 10px rgba(0, 0, 0, 0.6);
+}
+
+/* The engine window enlarged: phones only (see the phone tier below). */
+.car-figure__close {
+  display: none;
+  margin: var(--space-2) 0 0;
+}
+
+.car-figure__close figcaption {
+  padding: 0 var(--space-3);
+  font-size: 12px;
+  font-weight: 600;
+  letter-spacing: 0.04em;
+  color: #9aa4b1;
+}
+
+/* ---------- sources in the text ---------- */
+.cite {
+  margin-left: 1px;
+  font-size: 0.72em;
+  line-height: 0;
+  font-weight: 500;
+  color: var(--ink-muted);
+  white-space: nowrap;
+}
+
+.cite a {
+  color: inherit;
+  text-decoration: none;
+  padding: 0 1px;
+}
+
+.cite a:hover,
+.cite a:focus-visible {
+  color: var(--ink-primary);
+  text-decoration: underline;
+}
+
+.cite-hold {
+  white-space: nowrap;
+}
+
+.car-figure .cite {
+  color: #8d97a4;
+}
+
+.car-figure .cite a:hover,
+.car-figure .cite a:focus-visible {
+  color: #fff;
+}
+
+.car-sr {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}
+
+.car-section__title {
+  margin: 0;
+  font-size: var(--fs-heading);
+  font-weight: var(--weight-heading);
+  letter-spacing: -0.015em;
+  line-height: 1.15;
+}
+
+/* ---------- the list of parts ---------- */
+.car-parts {
+  margin-top: var(--space-7);
+}
+
+.car-parts__groups {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: var(--space-5) var(--space-6);
+  margin-top: var(--space-4);
+}
+
+.car-parts__heading {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: var(--space-1) var(--space-2);
+  margin: 0 0 var(--space-2);
+  font-size: 13px;
+  font-weight: 600;
+  text-transform: uppercase;
+  letter-spacing: 0.12em;
+  color: var(--ink-muted);
+}
+
+.car-parts__hint {
+  font-size: 12px;
+  font-weight: 500;
+  text-transform: none;
+  letter-spacing: 0;
+}
+
+.car-parts__list {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.car-part {
+  display: grid;
+  grid-template-columns: 24px 1fr;
+  gap: var(--space-3);
+  padding: var(--space-3) 0;
+  border-top: 1px solid var(--border);
+}
+
+/* Same look as the dot on the car, so the eye can match them. */
+.car-part__num {
+  display: grid;
+  place-items: center;
+  width: 24px;
+  height: 24px;
+  margin-top: 1px;
+  border-radius: 50%;
+  font-size: 12px;
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+  color: #fff;
+  background: #1b1f27;
+  transition: transform 0.2s ease;
+}
+
+.car-part[data-lit] .car-part__num {
+  transform: scale(1.15);
+  box-shadow: 0 0 0 2px var(--accent);
+}
+
+.car-part__name {
+  padding: 0;
+  border: 0;
+  background: none;
+  font: inherit;
+  font-size: 15px;
+  font-weight: 650;
+  color: var(--ink-primary);
+  text-align: left;
+  cursor: pointer;
+  text-decoration: underline;
+  text-decoration-color: transparent;
+  text-underline-offset: 3px;
+  transition: text-decoration-color 0.2s ease;
+}
+
+.car-part__name:hover,
+.car-part__name[aria-pressed="true"] {
+  text-decoration-color: currentColor;
+}
+
+.car-part__name:focus-visible {
+  outline: 2px solid var(--ink-primary);
+  outline-offset: 3px;
+  border-radius: 4px;
+}
+
+.car-part__text {
+  margin: 2px 0 0;
+  font-size: 14px;
+  line-height: 1.55;
+  color: var(--ink-secondary);
+}
+
+.car-parts__note {
+  margin: var(--space-2) 0 0;
+  padding-top: var(--space-3);
+  border-top: 1px solid var(--border);
+  font-size: 13px;
+  color: var(--ink-muted);
+}
+
+/* ---------- facts, power split, overtaking ---------- */
+.car-facts {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: var(--space-4);
+  margin-top: var(--space-6);
+}
+
+.car-facts + .car-facts {
+  margin-top: var(--space-4);
+}
+
+.car-facts__card.card {
+  padding: var(--space-5);
+}
+
+.car-facts__title {
+  margin: 0;
+  font-size: 1.2rem;
+  font-weight: var(--weight-heading);
+  letter-spacing: -0.01em;
+  line-height: 1.25;
+}
+
+.car-facts__lead,
+.car-facts__text {
+  margin: var(--space-3) 0 0;
+  font-size: 15px;
+  line-height: 1.6;
+  color: var(--ink-secondary);
+}
+
+.car-facts__note {
+  margin: var(--space-4) 0 0;
+  font-size: 13px;
+  line-height: 1.55;
+  color: var(--ink-muted);
+}
+
+.car-table {
+  width: 100%;
+  margin-top: var(--space-3);
+  border-collapse: collapse;
+  font-size: 15px;
+}
+
+.car-table th,
+.car-table td {
+  padding: 10px 0;
+  border-bottom: 1px solid var(--border);
+  text-align: left;
+}
+
+.car-table tbody tr:last-child > * {
+  border-bottom: 0;
+}
+
+.car-table thead th {
+  padding-top: 0;
+  font-size: 13px;
+  font-weight: 600;
+  color: var(--ink-muted);
+}
+
+.car-table tbody th {
+  font-weight: 500;
+  color: var(--ink-secondary);
+}
+
+.car-table__num {
+  padding-left: var(--space-4) !important;
+  text-align: right !important;
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+
+.car-table__before {
+  color: var(--ink-muted);
+}
+
+.car-table__after {
+  font-weight: 650;
+  color: var(--ink-primary);
+}
+
+/* The split: one tall segmented bar per year, engine first. */
+.car-split__key {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-1) var(--space-4);
+  margin: var(--space-4) 0 0;
+  padding: 0;
+  list-style: none;
+  font-size: 13px;
+  color: var(--ink-secondary);
+}
+
+.car-split__key li {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-2);
+}
+
+.car-split__swatch {
+  width: 12px;
+  height: 12px;
+  border-radius: 3px;
+}
+
+.car-split__swatch--engine,
+.car-split__part--engine {
+  background: var(--split-engine);
+}
+
+.car-split__swatch--electric,
+.car-split__part--electric {
+  background: var(--split-electric);
+}
+
+.car-split__rows {
+  display: grid;
+  gap: var(--space-3);
+  margin: var(--space-3) 0 0;
+  padding: 0;
+  list-style: none;
+}
+
+.car-split__row {
+  display: grid;
+  grid-template-columns: 44px 1fr auto;
+  align-items: center;
+  gap: var(--space-3);
+}
+
+.car-split__year {
+  font-size: 14px;
+  font-weight: 650;
+  color: var(--ink-primary);
+}
+
+.car-split__bar {
+  display: flex;
+  gap: 2px;
+  height: 28px;
+}
+
+.car-split__part {
+  display: flex;
+  align-items: center;
+  flex-basis: 0;
+  min-width: 0;
+  padding: 0 8px;
+  border-radius: 4px;
+  font-size: 13px;
+  font-weight: 650;
+  font-variant-numeric: tabular-nums;
+  color: #111;
+  overflow: hidden;
+}
+
+.car-split__kw {
+  font-size: 13px;
+  color: var(--ink-secondary);
+  white-space: nowrap;
+}
+
+/* ---------- sources ---------- */
+.car-sources {
+  margin-top: var(--space-7);
+  max-width: 860px;
+}
+
+.car-sources__list {
+  margin: var(--space-4) 0 0;
+  padding-left: 1.6em;
+  font-size: 14px;
+  line-height: 1.55;
+  color: var(--ink-secondary);
+}
+
+.car-sources__list li {
+  padding: 3px 0;
+  scroll-margin-top: var(--navbar-clearance);
+}
+
+.car-sources__list li:target {
+  color: var(--ink-primary);
+}
+
+.car-sources__list a {
+  color: var(--ink-primary);
+  text-underline-offset: 3px;
+}
+
+.car-sources__meta {
+  color: var(--ink-muted);
+}
+
 @media (max-width: 900px) {
   .car-figure .car {
     --k: 0.6;
+  }
+
+  .car-parts__groups,
+  .car-facts {
+    grid-template-columns: 1fr;
   }
 }
 
@@ -233,10 +666,48 @@
   .car-seg--view {
     margin-left: auto;
   }
+
+  .car-dot {
+    --d: 18px;
+    font-size: 10.5px;
+  }
+
+  /* The parts under the cover are too small to point at on the whole car:
+     they get their dots on the close-up instead. */
+  .car-figure__view[data-group="inside"] .car-dots {
+    display: none;
+  }
+
+  .car-figure__close {
+    display: block;
+  }
+
+  /* A close-up: thicker lines, and the small detail (--bt) back on. */
+  .car-figure .car .car-figure__close {
+    --k: 0.75;
+    --bt: initial;
+  }
+
+  .car-facts__card.card {
+    padding: var(--space-4);
+  }
+
+  /* Year and figures on one line, the bar under them at full width. */
+  .car-split__row {
+    grid-template-columns: 1fr auto;
+    row-gap: 6px;
+  }
+
+  .car-split__bar {
+    grid-column: 1 / -1;
+    grid-row: 2;
+  }
 }
 
 @media (prefers-reduced-motion: reduce) {
-  .car-figure .car .x {
+  .car-figure .car .x,
+  .car-dot,
+  .car-part__num {
     transition: none;
   }
 }

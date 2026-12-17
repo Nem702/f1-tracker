@@ -5,11 +5,15 @@ import { cssVars } from "../../theme";
 import { entrance, staggerContainer, staggerItem } from "../../motion";
 import { AuroraBackground } from "../../components/AuroraBackground";
 import { Navbar } from "../../components/Navbar";
+import { CarFacts } from "./CarFacts";
 import { CarFigure } from "./CarFigure";
+import { LEAD } from "./facts";
+import { RichText } from "./RichText";
 
 /** /car: what changed in F1 in 2026, around a drawing of a generic 2026 car.
  *  No team is picked here, so the page wears the default tint. Wording must
- *  stay true after 2026: "2026" as a year, never "this season". */
+ *  stay true after 2026: "2026" as a year, never "this season". Every claim
+ *  and number lives in facts.ts with its source. */
 export function CarPage() {
   const mode = useMode();
   const theme = useTheme();
@@ -34,16 +38,15 @@ export function CarPage() {
               What changed in 2026
             </motion.h1>
             <motion.p className="section-lead" variants={staggerItem}>
-              A generic car built to Formula 1's 2026 rules, drawn to scale. It
-              isn't any one team's car, but it should look close to all of them.
-              Switch the wings between Corner and Straight mode, look inside with
-              See-through, or turn it to see it from above.
+              <RichText text={LEAD} />
             </motion.p>
           </motion.header>
 
           <motion.div variants={entrance} initial="hidden" animate="show">
             <CarFigure />
           </motion.div>
+
+          <CarFacts />
 
           <footer className="footer car-page__footer">
             <nav className="footer__social" aria-label="Social links">

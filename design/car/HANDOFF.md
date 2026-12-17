@@ -13,10 +13,13 @@ Since phase 5 it is on the site at `/car` (locally `localhost:5173/car`).
 - **The drawing is built at build time, never in the browser.** Building it takes about 1.5 s, nearly all in the flap gap solver
   in `rearWing.ts`. `scripts/car-build.ts` writes it as JSON; the `carDrawing` plugin in `vite.config.ts` runs that in a child Node
   process and serves it as `virtual:car-drawing` (types in `src/car/page/carDrawing.d.ts`). In `npm run dev` a change to any file
-  in `src/car/` rebuilds it. The page chunk is 291 KB, 78 KB gzipped, nearly all drawing.
+  in `src/car/` rebuilds it (a change to `scripts/car-build.ts` needs a restart). The page chunk is 308 KB, 83 KB gzipped, nearly
+  all drawing.
 - The page may import only `virtual:car-drawing` and `src/car/pose.ts` from the car code. `scripts/carPage.test.ts` checks it.
-- **CSS is scoped:** `car-build.ts` puts every rule of `css` inside `.car`, because `.glass` is both a drawing class and the site's
-  frosted surface. So `defs` sits outside the `.car` element (the drawing's `.car svg` rule would stretch it).
+- **CSS is scoped:** `car-build.ts` puts every rule of `css` inside `:where(.car, #carSide, #carTop)`, because `.glass` is both a
+  drawing class and the site's frosted surface. The ids are for `<use>` copies (close-ups): a copy has no `.car` above it, so a rule
+  scoped to `.car` alone leaves it unstyled and black. `:where` adds no weight, so page rules like the reduced-motion one still win.
+  `defs` sits outside the `.car` element (the drawing's `.car svg` rule would stretch it).
 - **React:** the SVG text goes in with `dangerouslySetInnerHTML`, using objects made once at module level. React 19 compares that
   prop by object, so a new one each render re-parses the whole drawing and throws away the flaps' pose.
 - `drawing.ts` gives four pieces of ready-made text: `svgSide`, `svgTop`, `defs` (colours, patterns, clip paths) and `css`.
@@ -30,7 +33,14 @@ Since phase 5 it is on the site at `/car` (locally `localhost:5173/car`).
 - Every part has a `data-part` name. Parts inside the engine window also have `data-inside`: `tank`, `gearbox`, `air`, `engine`,
   `cooler`, `motor`, `battery`, `turbo`, `radiator`, `rear-mounts`.
 - Close-ups are copies made with `<use>`. A rule like `.see .x` doesn't reach inside them, so pass the state as a CSS variable.
-- The names in the engine close-up and the "wheel taken off" picture are only for review. Phase 6 decides the real labels.
+- **Labels (phase 6):** numbered dots on the car, and a numbered list under the card that says what changed. Every word and number
+  is in `src/car/page/facts.ts` with its source; `scripts/carFacts.test.ts` checks that every number has one and that the dots stay
+  inside the drawing without covering each other on a phone. A dot's place is a point in the drawing's millimetres (`side`, `top`),
+  turned into percent of the view's box, so it stays on its part at any width.
+- The dots follow the screen: outside parts, or with See-through from the side, the parts under the engine cover. On a phone
+  those are too small, so an enlarged `<use>` copy of the engine window (`CLOSE_BOX`) shows under the car with their dots. Picking
+  a part in the list lights its dot and turns the car so it shows.
+- The names in the preview's engine close-up and "wheel taken off" picture are only for review.
 
 ## Files
 Code is in `frontend/src/car/`, TypeScript.
