@@ -23,6 +23,9 @@ import {
   PARTS,
   SOURCES,
   SPLITS,
+  SPEED_LEAD,
+  SPEED_NOTE,
+  SPEED_TITLE,
   SPLIT_LEAD,
   SPLIT_NOTE,
   engineShare,
@@ -40,6 +43,8 @@ const TEXTS: [string, Rich][] = [
   ["split lead", SPLIT_LEAD],
   ["split note", SPLIT_NOTE],
   ...OVERTAKE.map((c): [string, Rich] => [c.title, c.text]),
+  ["speed lead", SPEED_LEAD],
+  ["speed note", SPEED_NOTE],
   ["drawing note", DRAWING_NOTE],
 ];
 
@@ -52,7 +57,12 @@ const citedInOrder = () => {
   FACTS.forEach((f) => add(f.cite));
   fromText(SPLIT_LEAD);
   SPLITS.forEach((s) => add(s.cite));
-  [SPLIT_NOTE, ...OVERTAKE.map((c) => c.text), DRAWING_NOTE].forEach(fromText);
+  [SPLIT_NOTE, ...OVERTAKE.map((c) => c.text)].forEach(fromText);
+  // The speed card (CarSpeeds.tsx): its lead, the typical team's figure (OpenF1), a team that
+  // didn't start (Jolpica), then its note.
+  fromText(SPEED_LEAD);
+  add(["openf1", "jolpica"]);
+  [SPEED_NOTE, DRAWING_NOTE].forEach(fromText);
   return order;
 };
 
@@ -68,7 +78,7 @@ test("car facts: every number in the text is followed by its source", () => {
       }
     });
   }
-  for (const label of [...PARTS.map((p) => p.name), ...OVERTAKE.map((c) => c.title), INSIDE_NOTE]) {
+  for (const label of [...PARTS.map((p) => p.name), ...OVERTAKE.map((c) => c.title), INSIDE_NOTE, SPEED_TITLE]) {
     assert.doesNotMatch(label, /\d/, `"${label}" has a number and no place for a source`);
   }
 });
