@@ -3,24 +3,28 @@ import {
   CartesianGrid,
   Line,
   LineChart,
+  ReferenceDot,
   ResponsiveContainer,
   Tooltip,
   XAxis,
   YAxis,
 } from "recharts";
-import type { Lap } from "../api/types";
+import type { Lap, PitStop, RaceControlRow } from "../api/types";
 import type { DriverPair } from "../teams";
 import { useTheme } from "../hooks/useTheme";
 import { useIsPhone } from "../hooks/useMediaQuery";
 import { useDrawInOnce } from "../hooks/useDrawInOnce";
 import { fmtLapTime } from "../format";
-import { paceDomain } from "../lib/paceDomain";
+import { paceDomain, wholeSecondTicks } from "../lib/paceDomain";
+import { lapStatuses, type LapStatus } from "../lib/racingLaps";
 import { ChartCard } from "./ChartCard";
 import { PairLegend } from "./DriverChip";
 import { ChartTooltip, type TooltipRow } from "./ChartTooltip";
 
 interface Props {
   laps: Lap[];
+  pit: PitStop[];
+  raceControl: RaceControlRow[];
   pair: DriverPair | null;
   loading: boolean;
   error: string | null;
@@ -33,6 +37,22 @@ interface LapPoint {
   aPitOut: boolean;
   bPitOut: boolean;
 }
+
+/** A LapPoint as drawn: `a`/`b` turn null when the lap is off the scale, and
+ *  the recorded times stay in `aTime`/`bTime` for the tooltip. */
+interface PlotPoint extends LapPoint {
+  aTime: number | null;
+  bTime: number | null;
+}
+
+/** What to call the laps that are off the scale, in the order listed. */
+const OFF_SCALE_NAMES: [LapStatus, string][] = [
+  ["start", "lap 1"],
+  ["pit", "pit laps"],
+  ["safetyCar", "safety car laps"],
+  ["slow", "very slow laps"],
+  ["racing", "the slowest 2%"],
+];
 
 /** Merge the flat laps list into one row per lap number for the active pair.
  *  Laps without a recorded duration stay null so the line shows a gap, not
@@ -67,7 +87,7 @@ function mergeLaps(
   return [...byLap.values()].sort((a, b) => a.lap - b.lap);
 }
 
-export function LapTimeChart({ laps, pair, loading, error }: Props) {
+export function LapTimeChart({ laps, pit, raceControl, pair, loading, error }: Props) {
   const theme = useTheme();
   // Phone tier: shorter plot, compact margins/axis, fewer ticks — and no
   // in-plot acronym end-labels (the header PairLegend already names the two
@@ -80,45 +100,63 @@ export function LapTimeChart({ laps, pair, loading, error }: Props) {
     [laps, aNumber, bNumber],
   );
   const drawIn = useDrawInOnce(merged.length > 0);
+  const missing = laps.some(
+    (l) =>
+      l.lap_duration === null && (l.driver_number === aNumber || l.driver_number === bNumber),
+  );
 
-  // Slow outliers ruin the y-axis: a red-flag stoppage records one absurd
-  // "lap" (30+ minutes at Monaco), and even ordinary SC/VSC crawl laps
-  // (~1.6×+ race pace) squash the actual pace battle into a sliver.
-  //
-  // This used to censor anything over 1.5× the pooled median and then leave
-  // <YAxis domain={["auto","auto"]}> to fit whatever survived. `paceDomain`
-  // replaces both halves with one contamination-aware range: because slow
-  // contamination is entirely one-sided, it estimates the contaminated
-  // fraction from quantiles low enough to be immune to it, then indexes into
-  // the green part — which is self-correcting in a way a fixed multiple of a
-  // (itself contaminated) median is not. See lib/paceDomain.ts for the
-  // measurements. The domain is then set EXPLICITLY rather than left to auto,
-  // so the axis shows the racing rather than the outliers.
-  //
-  // Censored laps read as gaps, like other missing times (connectNulls stays
-  // false); the raw values stay in the table view, which renders `merged`,
-  // and the card subtitle reports how many went off-scale.
-  const { data, offScale, domain } = useMemo(() => {
-    const durations = merged
-      .flatMap((p) => [p.a, p.b])
-      .filter((d): d is number => d !== null);
-    if (durations.length === 0) {
-      return { data: merged, offScale: 0, domain: undefined };
+  // The scale fits the racing laps (lib/racingLaps.ts), not every lap: a pit
+  // stop costs 20s and a red flag half an hour, and either would squash the
+  // pace battle into a sliver. Laps outside it read as gaps, like missing
+  // times (connectNulls stays false). Their times stay in the tooltip and the
+  // table, and the subtitle says how many there are and why.
+  const { data, offScale, offScaleNames, domain } = useMemo(() => {
+    const statuses = lapStatuses(laps, pit, raceControl, aNumber, bNumber);
+    const all: number[] = [];
+    const racing: number[] = [];
+    for (const [driver, series] of [[aNumber, "a"], [bNumber, "b"]] as const) {
+      for (const p of merged) {
+        const time = p[series];
+        if (time === null || driver === null) continue;
+        all.push(time);
+        if (statuses.get(driver)?.get(p.lap) === "racing") racing.push(time);
+      }
     }
-    const { lo, hi } = paceDomain(durations);
+    // A pair that never got to race still gets a chart of what it did.
+    const pool = racing.length > 0 ? racing : all;
+    const domain = pool.length > 0 ? paceDomain(pool) : null;
+
     let offScale = 0;
-    const data = merged.map((p) => {
-      const aOut = p.a !== null && (p.a > hi || p.a < lo);
-      const bOut = p.b !== null && (p.b > hi || p.b < lo);
-      offScale += (aOut ? 1 : 0) + (bOut ? 1 : 0);
-      return {
-        ...p,
-        a: aOut ? null : p.a,
-        b: bOut ? null : p.b,
-      };
-    });
-    return { data, offScale, domain: [lo, hi] as [number, number] };
-  }, [merged]);
+    const seen = new Set<LapStatus | undefined>();
+    const plotted = (driver: number | null, lap: number, time: number | null) => {
+      if (time === null || domain === null) return time;
+      if (time >= domain.lo && time <= domain.hi) return time;
+      offScale++;
+      if (driver !== null) seen.add(statuses.get(driver)?.get(lap));
+      return null;
+    };
+    const data: PlotPoint[] = merged.map((p) => ({
+      ...p,
+      a: plotted(aNumber, p.lap, p.a),
+      b: plotted(bNumber, p.lap, p.b),
+      aTime: p.a,
+      bTime: p.b,
+    }));
+    const offScaleNames = OFF_SCALE_NAMES.filter(([status]) => seen.has(status)).map(
+      ([, name]) => name,
+    );
+    return { data, offScale, offScaleNames, domain };
+  }, [merged, laps, pit, raceControl, aNumber, bNumber]);
+
+  // Same stops as the pit stop chart and the tile. `pit` can still hold the
+  // previous race's rows while the new ones load, hence the session check.
+  const stops = useMemo(() => {
+    const session = laps[0]?.session_key;
+    const inRace = pit.filter((p) => p.pit_duration !== null && p.session_key === session);
+    const lapsOf = (driver: number | null) =>
+      new Set(inRace.filter((p) => p.driver_number === driver).map((p) => p.lap_number));
+    return { a: lapsOf(aNumber), b: lapsOf(bNumber) };
+  }, [laps, pit, aNumber, bNumber]);
 
   // Index of each series' last real point, so the direct end-label sits on
   // the line's actual end (a line stops early on a DNF).
@@ -132,29 +170,52 @@ export function LapTimeChart({ laps, pair, loading, error }: Props) {
     return { a, b };
   }, [data]);
 
-  // Pit-out laps get a marker (≥8px with a 2px surface ring); every other
-  // point renders no dot — the 2px line carries the series.
-  const pitDot =
+  // The 2px line carries the series, so points get no dot. The exception is a
+  // lap with a gap on both sides, which has no line to show it.
+  const loneDot =
     (series: "a" | "b", color: string) =>
     // eslint-disable-next-line @typescript-eslint/no-explicit-any
     (props: any) => {
-      const isPitOut =
-        series === "a" ? props.payload?.aPitOut : props.payload?.bPitOut;
-      if (!isPitOut || props.value == null) {
-        return <circle key={`${series}-${props.index}`} r={0} />;
-      }
+      const i: number = props.index;
+      const alone =
+        props.value != null && data[i - 1]?.[series] == null && data[i + 1]?.[series] == null;
       return (
         <circle
-          key={`${series}-${props.index}`}
+          key={`${series}-${i}`}
           cx={props.cx}
           cy={props.cy}
-          r={4.5}
+          r={alone ? 2 : 0}
           fill={color}
-          stroke={theme.surface}
-          strokeWidth={2}
         />
       );
     };
+
+  // Pit stops sit on the lap axis, where they show however slow the lap was.
+  // Tall and narrow, so stops on neighbouring laps stay apart on a phone. When
+  // both drivers stop on one lap, B's mark stands on top of A's.
+  const stopMarks = (series: "a" | "b", color: string) =>
+    domain === null
+      ? null
+      : [...stops[series]].map((lap) => (
+          <ReferenceDot
+            key={`${series}-stop-${lap}`}
+            x={lap}
+            y={domain.lo}
+            // eslint-disable-next-line @typescript-eslint/no-explicit-any
+            shape={(props: any) => (
+              <rect
+                x={props.cx - (narrow ? 1.5 : 2.5)}
+                y={props.cy - 6 - (series === "b" && stops.a.has(lap) ? 12 : 0)}
+                width={narrow ? 3 : 5}
+                height={12}
+                rx={1.5}
+                fill={color}
+                stroke={theme.surface}
+                strokeWidth={1}
+              />
+            )}
+          />
+        ));
 
   // Direct end-labels wear the driver's acronym from the API data.
   const endLabel =
@@ -181,33 +242,41 @@ export function LapTimeChart({ laps, pair, loading, error }: Props) {
   // eslint-disable-next-line @typescript-eslint/no-explicit-any
   const renderTooltip = ({ active, payload, label }: any) => {
     if (!active || !payload?.length || !pair) return null;
-    const point: LapPoint | undefined = payload[0]?.payload;
+    const point: PlotPoint | undefined = payload[0]?.payload;
+    if (!point) return null;
+    const note = (stopped: boolean, pitOut: boolean) =>
+      stopped ? " · pit stop" : pitOut ? " · pit out" : "";
     const rows: TooltipRow[] = [];
-    if (point?.a != null) {
+    if (point.aTime !== null) {
       rows.push({
         color: theme.driver1,
-        value: fmtLapTime(point.a),
-        label: `${pair[0].lastName}${point.aPitOut ? " · pit out" : ""}`,
+        value: fmtLapTime(point.aTime),
+        label: `${pair[0].lastName}${note(stops.a.has(point.lap), point.aPitOut)}`,
       });
     }
-    if (point?.b != null) {
+    if (point.bTime !== null) {
       rows.push({
         color: theme.driver2,
-        value: fmtLapTime(point.b),
-        label: `${pair[1].lastName}${point.bPitOut ? " · pit out" : ""}`,
+        value: fmtLapTime(point.bTime),
+        label: `${pair[1].lastName}${note(stops.b.has(point.lap), point.bPitOut)}`,
       });
     }
+    if (rows.length === 0) return null;
     return <ChartTooltip title={`Lap ${label}`} rows={rows} />;
   };
 
   return (
     <ChartCard
       title="Lap times"
-      subtitle={
+      subtitle={[
+        stops.a.size + stops.b.size > 0 ? "Marks on the lap axis are pit stops." : "",
         offScale > 0
-          ? `Dots mark pit-out laps; gaps are missing times. ${offScale} slow ${offScale === 1 ? "lap" : "laps"} (safety car / red flag) off-scale — full values in the table.`
-          : "Dots mark pit-out laps; gaps are missing times or red-flag laps (full values in the table)."
-      }
+          ? `${offScale} ${offScale === 1 ? "lap is" : "laps are"} off the scale (${offScaleNames.join(", ")}); the table has every time.`
+          : "",
+        missing ? `${offScale > 0 ? "Other gaps" : "Gaps"} are missing times.` : "",
+      ]
+        .filter(Boolean)
+        .join(" ")}
       legend={<PairLegend pair={pair} />}
       loading={loading}
       error={error}
@@ -232,7 +301,8 @@ export function LapTimeChart({ laps, pair, loading, error }: Props) {
     >
       <ResponsiveContainer width="100%" height={narrow ? 240 : 300}>
         <LineChart data={data} margin={{ top: 8, right: narrow ? 12 : 46, bottom: 4, left: 8 }}>
-          <CartesianGrid stroke={theme.grid} strokeWidth={1} vertical={false} />
+          {/* syncWithTicks: no unlabelled extra line at the top edge. */}
+          <CartesianGrid stroke={theme.grid} strokeWidth={1} vertical={false} syncWithTicks />
           <XAxis
             dataKey="lap"
             type="number"
@@ -244,7 +314,8 @@ export function LapTimeChart({ laps, pair, loading, error }: Props) {
             tick={{ fill: theme.inkMuted, fontSize: 11 }}
           />
           <YAxis
-            domain={domain ?? ["auto", "auto"]}
+            domain={domain ? [domain.lo, domain.hi] : ["auto", "auto"]}
+            ticks={domain ? wholeSecondTicks(domain.lo, domain.hi) : undefined}
             tickFormatter={(v: number) => fmtLapTime(v, 0)}
             tickLine={false}
             axisLine={false}
@@ -253,6 +324,8 @@ export function LapTimeChart({ laps, pair, loading, error }: Props) {
           />
           <Tooltip
             content={renderTooltip}
+            // Off-scale laps are null in the data; their times still show.
+            filterNull={false}
             cursor={{ stroke: theme.axis, strokeWidth: 1 }}
           />
           <Line
@@ -262,7 +335,7 @@ export function LapTimeChart({ laps, pair, loading, error }: Props) {
             strokeLinejoin="round"
             strokeLinecap="round"
             connectNulls={false}
-            dot={pitDot("a", theme.driver1)}
+            dot={loneDot("a", theme.driver1)}
             activeDot={{ r: 4, stroke: theme.surface, strokeWidth: 2 }}
             label={narrow ? undefined : endLabel("a", pair?.[0].acronym ?? "")}
             {...drawIn}
@@ -274,11 +347,13 @@ export function LapTimeChart({ laps, pair, loading, error }: Props) {
             strokeLinejoin="round"
             strokeLinecap="round"
             connectNulls={false}
-            dot={pitDot("b", theme.driver2)}
+            dot={loneDot("b", theme.driver2)}
             activeDot={{ r: 4, stroke: theme.surface, strokeWidth: 2 }}
             label={narrow ? undefined : endLabel("b", pair?.[1].acronym ?? "")}
             {...drawIn}
           />
+          {stopMarks("a", theme.driver1)}
+          {stopMarks("b", theme.driver2)}
         </LineChart>
       </ResponsiveContainer>
     </ChartCard>

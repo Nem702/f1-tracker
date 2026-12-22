@@ -142,6 +142,7 @@ export function StatTiles({ summary, loading }: Props) {
   const lapsCompleted = summary?.lapsCompleted ?? 0;
   const pitStopCount = summary?.pitStopCount ?? 0;
   const avgGap = summary?.avgGap ?? null;
+  const fasterDriverName = summary?.fasterDriverName ?? null;
 
   return (
     <div
@@ -216,7 +217,7 @@ export function StatTiles({ summary, loading }: Props) {
       />
       <StatTile
         icon={<GapIcon />}
-        label={summary?.sameTeam ? "Avg. teammate gap" : "Avg. pair gap"}
+        label={`${summary?.sameTeam ? "Avg. teammate gap" : "Avg. pair gap"}${fasterDriverName ? ` · ${fasterDriverName} faster` : ""}`}
         delay={tileDelay(3)}
         inView={inView}
         value={

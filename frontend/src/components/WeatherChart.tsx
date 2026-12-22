@@ -13,6 +13,7 @@ import { useTheme } from "../hooks/useTheme";
 import { useIsPhone } from "../hooks/useMediaQuery";
 import { useDrawInOnce } from "../hooks/useDrawInOnce";
 import { fmtClock } from "../format";
+import { withoutFalseZeros } from "../lib/weather";
 import { ChartCard, LegendList } from "./ChartCard";
 import { ChartTooltip, type TooltipRow } from "./ChartTooltip";
 
@@ -32,11 +33,12 @@ interface WeatherPoint {
 
 /** Two related measures on the same °C scale — one hue, two shades (not two
  *  categorical hues; track vs air temp are the same kind of thing). */
-export function WeatherChart({ weather, loading, error }: Props) {
+export function WeatherChart({ weather: recorded, loading, error }: Props) {
   const theme = useTheme();
   // Phone tier: shorter plot, fewer of the wide HH:MM x ticks.
   const narrow = useIsPhone();
 
+  const weather = useMemo(() => withoutFalseZeros(recorded), [recorded]);
   const data: WeatherPoint[] = useMemo(
     () =>
       weather
@@ -131,6 +133,7 @@ export function WeatherChart({ weather, loading, error }: Props) {
             dataKey="track"
             stroke={theme.tempTrack}
             strokeWidth={2}
+            connectNulls
             dot={false}
             activeDot={{ r: 4, stroke: theme.surface, strokeWidth: 2 }}
             {...drawIn}

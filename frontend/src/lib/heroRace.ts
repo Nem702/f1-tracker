@@ -130,7 +130,7 @@ export interface ScInterval {
  * /DEPLOYED|VIRTUAL SAFETY CAR/ matches BOTH, so every VSC *ending* would
  * open a spurious interval that never closes, falls through to the
  * session-end fallback, and marks the whole rest of the race as neutralised.
- * /DEPLOYED/ alone cannot do that — and evaluating the close predicate BEFORE
+ * Requiring DEPLOYED cannot do that — and evaluating the close predicate BEFORE
  * the open predicate on each row means an ambiguous message can never open
  * one either. Both details are load-bearing; see heroRace.test.ts.
  *
@@ -187,10 +187,12 @@ export function buildScIntervals(raceControl: RaceControlRow[]): {
       openAt = null;
       continue;
     }
-    if (openAt === null && /DEPLOYED/.test(row.message)) {
+    if (openAt === null && /(SAFETY CAR|VSC) DEPLOYED/.test(row.message)) {
       // The opener is checked against the raw message rather than
-      // isSafetyCarRow because `dated` has already dropped the other fields;
-      // "DEPLOYED" only ever appears on safety-car rows in this feed.
+      // isSafetyCarRow because `dated` has already dropped the other fields.
+      // It names the car because race control also sends "MEDICAL CAR
+      // DEPLOYED"; one before the 2026 Melbourne start used to mark laps 1-10
+      // as neutralised.
       openAt = row.at;
     }
   }
@@ -207,7 +209,7 @@ export function buildScIntervals(raceControl: RaceControlRow[]): {
  *  lap boundary is attributed to the LATER lap only and no instant is counted
  *  twice. A flag spanning a boundary marks both laps; a flag wholly inside
  *  one lap marks only that one. Both are intended. */
-function lapIsNeutralised(
+export function lapIsNeutralised(
   lapStart: number,
   lapEnd: number,
   intervals: ScInterval[],

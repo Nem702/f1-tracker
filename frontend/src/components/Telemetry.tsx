@@ -92,7 +92,7 @@ export function Telemetry({
   // summary.
   const [snap, setSnap] = useState<{ summary: RaceSummary; raceLabel: string } | null>(null);
   useEffect(() => {
-    if (laps.loading || pit.loading || laps.data === null) return;
+    if (laps.loading || pit.loading || raceControl.loading || laps.data === null) return;
     // Guard the one-render gap right after a race switch: `selected` (and
     // raceLabel with it) has already moved, but useApi hasn't flipped
     // `loading` yet, so the held data still belongs to the previous race —
@@ -103,13 +103,18 @@ export function Telemetry({
     // numbers to lie with; its "no lap data" story is safe either way.)
     const dataMatchesSelection = (rows: { session_key: number }[] | null) =>
       rows === null || rows.length === 0 || selected === null || rows[0].session_key === selected;
-    if (!dataMatchesSelection(laps.data) || !dataMatchesSelection(pit.data)) return;
+    if (
+      !dataMatchesSelection(laps.data) ||
+      !dataMatchesSelection(pit.data) ||
+      !dataMatchesSelection(raceControl.data)
+    )
+      return;
     setSnap({
-      summary: summarizeRace(laps.data, pit.data ?? [], deltaRows, pair),
+      summary: summarizeRace(laps.data, pit.data ?? [], raceControl.data ?? [], deltaRows, pair),
       raceLabel,
     });
-  }, [laps, pit, deltaRows, pair, raceLabel, selected]);
-  const summaryStale = laps.loading || pit.loading;
+  }, [laps, pit, raceControl, deltaRows, pair, raceLabel, selected]);
+  const summaryStale = laps.loading || pit.loading || raceControl.loading;
 
   return (
     <>
@@ -191,7 +196,14 @@ export function Telemetry({
       <Suspense fallback={null}>
         <main className="grid">
           <Reveal wide>
-            <LapTimeChart laps={laps.data ?? []} pair={pair} loading={laps.loading} error={laps.error} />
+            <LapTimeChart
+              laps={laps.data ?? []}
+              pit={pit.data ?? []}
+              raceControl={raceControl.data ?? []}
+              pair={pair}
+              loading={laps.loading}
+              error={laps.error}
+            />
           </Reveal>
           <Reveal wide>
             <DeltaChart rows={deltaRows} pair={pair} loading={laps.loading} error={laps.error} />
