@@ -105,11 +105,12 @@ duplicate every row.
 **Red-flag outliers are blanked from charts, never from data (Part 6).**
 A red-flag stoppage records one absurd "lap" (30+ minutes at Monaco) and one
 absurd "pit stop" (the car sitting out the stoppage), and a single such value
-flattens every real lap against the axis. The lap chart drops anything over
-1.5× the median (tightened from an initial 3× — ordinary SC/red-flag crawl
-laps at ~1.6×+ race pace were still squashing the real pace battle into a
-sliver; pit in/out laps sit around 1.2–1.35× so they survive the cut) and
-the pit stop chart drops stops over 180s, so the actual racing story stays
+flattens every real lap against the axis. The lap chart fits its scale to the
+racing laps and clips only the slowest 2% of them (`lib/racingLaps.ts`: not
+lap 1, pit laps, safety car laps, or anything over 1.25× the pair's median).
+Earlier versions guessed the cut from lap times alone, which can't tell a
+safety car from rain and hid 42% of the laps in a wet São Paulo race. The pit
+stop chart drops stops over 180s, so the actual racing story stays
 readable — but only in the chart layer: the values remain untouched in the
 database, the API response, and each chart's table view, and the chart
 subtitle says when something was left off.
@@ -230,7 +231,7 @@ location/last-year-winner — cosmetic, not breaking.
 
 **One atomic per-race snapshot feeds both the telemetry insight sentence and the stat tiles.**
 `lib/raceStory.ts` computes fastest lap/laps completed/pit stops/avg gap
-once per race, and `Telemetry.tsx` only commits a new snapshot once every
+(signed, over laps that were racing laps for both drivers) once per race, and `Telemetry.tsx` only commits a new snapshot once every
 fetch it depends on has settled *and* agrees with the currently selected
 race (checked via each row's own `session_key`). Without that guard, a race
 switch could show the new race's label over the previous race's numbers for

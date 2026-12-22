@@ -367,6 +367,20 @@ test("SC INTERVALS: back-to-back deployments stay separate", () => {
   );
 });
 
+test("SC INTERVALS: a medical car is not a safety car", () => {
+  // Real Melbourne 2026 shape: the medical car goes out before the race, and
+  // the next closing row is the end of the first VSC, an hour later.
+  const { intervals } = buildScIntervals([
+    rc(-2280, "MEDICAL CAR DEPLOYED"),
+    rc(1148, "VSC DEPLOYED"),
+    rc(1387, "VSC ENDING"),
+  ]);
+  assert.deepEqual(
+    intervals.map((i) => [(i.start - T0) / 1000, (i.end - T0) / 1000]),
+    [[1148, 1387]],
+  );
+});
+
 test("SC INTERVALS: a deployment with no clear row closes at session end", () => {
   const { intervals } = buildScIntervals([
     rc(100, "SAFETY CAR DEPLOYED"),

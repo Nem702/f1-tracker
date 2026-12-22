@@ -1,7 +1,8 @@
-import type { Lap, PitStop } from "../api/types";
+import type { Lap, PitStop, RaceControlRow } from "../api/types";
 import type { DriverPair } from "../teams";
 import type { PairDelta } from "./delta";
-import { fmtLapTime } from "../format";
+import { fmtLapTime } from "../format.ts";
+import { lapStatuses } from "./racingLaps.ts";
 
 /** Everything the #compare header insight and the stat tiles display,
  *  derived in one place from one set of inputs — so the sentence and the
@@ -14,8 +15,12 @@ export interface RaceSummary {
   fastestDriverName: string | null;
   lapsCompleted: number;
   pitStopCount: number;
-  /** Mean absolute pair delta over racing laps (pit in/out excluded). */
+  /** The pair's average gap per lap, over the laps that were racing laps for
+   *  both (lib/racingLaps.ts). Signed before averaging, so laps won by one
+   *  driver cancel laps won by the other. Null when they share no such lap. */
   avgGap: number | null;
+  /** Last name of whoever was faster by avgGap; null when dead even. */
+  fasterDriverName: string | null;
   sameTeam: boolean;
   /** The woven one-sentence race story. */
   story: string;
@@ -24,6 +29,7 @@ export interface RaceSummary {
 export function summarizeRace(
   laps: Lap[],
   pit: PitStop[],
+  raceControl: RaceControlRow[],
   delta: PairDelta[],
   pair: DriverPair | null,
 ): RaceSummary {
@@ -58,20 +64,21 @@ export function summarizeRace(
     (p) => p.pit_duration !== null && isTracked(p.driver_number),
   ).length;
 
-  // deriveDelta already excluded the pair's pit in/out laps — a pit cycle's
-  // ±20s swing would swamp the racing-pace story this summarizes.
-  const avgGap =
-    delta.length === 0
+  const statuses = lapStatuses(laps, pit, raceControl, aNumber, bNumber);
+  const isRacing = (driver: number | null, lap: number) =>
+    driver !== null && statuses.get(driver)?.get(lap) === "racing";
+  const racing = delta.filter(
+    (d) => isRacing(aNumber, d.lap_number) && isRacing(bNumber, d.lap_number),
+  );
+  // delta = b_duration - a_duration (lib/delta.ts), so a positive mean says A
+  // averaged shorter laps.
+  const meanDelta =
+    racing.length === 0 ? null : racing.reduce((acc, d) => acc + d.delta, 0) / racing.length;
+  const avgGap = meanDelta === null ? null : Math.abs(meanDelta);
+  const fasterDriverName =
+    pair === null || meanDelta === null || Math.abs(meanDelta) < 0.0005
       ? null
-      : delta.reduce((acc, d) => acc + Math.abs(d.delta), 0) / delta.length;
-
-  // Signed mean of the same rows, purely to find who is ahead: delta =
-  // b_duration - a_duration (lib/delta.ts), so positive means A averaged
-  // shorter laps.
-  const meanSignedDelta =
-    delta.length === 0
-      ? null
-      : delta.reduce((acc, d) => acc + d.delta, 0) / delta.length;
+      : pair[meanDelta > 0 ? 0 : 1].lastName;
 
   return {
     fastestLap,
@@ -79,6 +86,7 @@ export function summarizeRace(
     lapsCompleted,
     pitStopCount,
     avgGap,
+    fasterDriverName,
     sameTeam,
     story: buildStory({
       pair,
@@ -88,7 +96,7 @@ export function summarizeRace(
       lapsCompleted,
       pitStopCount,
       avgGap,
-      meanSignedDelta,
+      fasterDriverName,
     }),
   };
 }
@@ -101,7 +109,7 @@ interface StoryInputs {
   lapsCompleted: number;
   pitStopCount: number;
   avgGap: number | null;
-  meanSignedDelta: number | null;
+  fasterDriverName: string | null;
 }
 
 /** A short race-weekend story, not just a number: pace gap + who set the
@@ -115,7 +123,7 @@ function buildStory({
   lapsCompleted,
   pitStopCount,
   avgGap,
-  meanSignedDelta,
+  fasterDriverName,
 }: StoryInputs): string {
   if (!pair) {
     return "Select a driver pair to see the story of their race weekend.";
@@ -126,15 +134,11 @@ function buildStory({
   }
 
   const paceClause =
-    avgGap === null || meanSignedDelta === null
+    avgGap === null
       ? `${a.lastName} and ${b.lastName} haven't gone head-to-head on track yet`
-      : Math.abs(meanSignedDelta) < 0.0005
+      : fasterDriverName === null
         ? `${a.lastName} and ${b.lastName} were dead even on average pace`
-        : (() => {
-            const ahead = meanSignedDelta > 0 ? a : b;
-            const behind = meanSignedDelta > 0 ? b : a;
-            return `${ahead.lastName} outpaced ${behind.lastName} by ${avgGap.toFixed(3)}s/lap on average${sameTeam ? " as teammates" : ""}`;
-          })();
+        : `${fasterDriverName} outpaced ${fasterDriverName === a.lastName ? b.lastName : a.lastName} by ${avgGap.toFixed(3)}s/lap on average${sameTeam ? " as teammates" : ""}`;
 
   const fastestClause = fastestLap
     ? `, with ${fastestDriverName} setting the pair's fastest lap at ${fmtLapTime(fastestLap.duration)}`
