@@ -2,6 +2,7 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 
 import {
+  isSeasonOver,
   readSeasonParam,
   recapFromResult,
   resolveSeason,
@@ -94,4 +95,18 @@ test("recap takes the classified top three and the fastest lap", () => {
   assert.deepEqual(recap.top3.map((r) => r.driver_code), ["AAA", "BBB", "CCC"]);
   assert.equal(recap.fastest_lap?.driver_code, "CCC");
   assert.equal(recap.sprint_top3, null);
+});
+
+test("a season is over once it has no races left, or a later one has standings", () => {
+  const running = { standings_season: 2026, season_complete: false };
+  assert.equal(isSeasonOver(2026, running), false);
+  assert.equal(isSeasonOver(2026, { ...running, season_complete: true }), true);
+  assert.equal(isSeasonOver(2025, running), true);
+  // A new season's first race can be listed before its standings are.
+  assert.equal(isSeasonOver(2027, { standings_season: 2026, season_complete: true }), false);
+});
+
+test("without the race-weekend payload it isn't known whether a season is over", () => {
+  assert.equal(isSeasonOver(2026, null), null);
+  assert.equal(isSeasonOver(2026, { standings_season: null, season_complete: false }), null);
 });

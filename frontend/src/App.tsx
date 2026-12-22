@@ -20,6 +20,7 @@ import { HERO_CIRCUITS_ATTRIBUTION } from "./data/heroCircuits";
 import { deriveDelta } from "./lib/delta";
 import { filterSelectableRaces } from "./lib/selectableRaces";
 import {
+  isSeasonOver,
   readSeasonParam,
   recapFromResult,
   resolveSeason,
@@ -27,6 +28,7 @@ import {
   withSeasonParam,
 } from "./lib/seasons";
 import { fmtDate } from "./format";
+import { MAKER } from "./maker";
 import { Navbar } from "./components/Navbar";
 import { SECTIONS, normalizeHash } from "./viewState";
 import { AuroraBackground } from "./components/AuroraBackground";
@@ -84,9 +86,10 @@ export default function App() {
   // opening at the hero — same as a plain anchor link would. This can't
   // just scroll on the next frame: every section fetches its own data
   // independently (races, standings, official results, telemetry, …), each
-  // resolving at its own pace, and every telemetry chart is lazy-loaded on
-  // top of that — so the page's height grows in several
+  // resolving at its own pace — so the page's height grows in several
   // separate spurts over the first second or two rather than settling once.
+  // The charts load later still, but plates of their size hold their place
+  // until then (ChartPlates in Telemetry.tsx).
   // A ResizeObserver on <body> catches every one of those spurts — the jump
   // only fires once layout has gone quiet for 600ms (comfortably longer
   // than the gap between one section's data arriving and the next's), so it
@@ -297,13 +300,11 @@ export default function App() {
   const raceLabel = labelFor(race) || "Latest race";
 
   // #last-race shows the picked season's most recent race, whatever race
-  // is picked in #compare. When the two are the same race, reuse the fetch
-  // above.
+  // is picked in #compare. When the two are the same race they share one
+  // request (api.officialResult asks once per race).
   const latestRace = selectableRaces[0] ?? null;
   const latestKey = latestRace?.session_key ?? null;
-  const latestIsSelected = latestKey !== null && latestKey === selected;
-  const latestResultFetch = useApi(api.officialResult, latestIsSelected ? null : latestKey);
-  const latestResult = latestIsSelected ? officialResult : latestResultFetch;
+  const latestResult = useApi(api.officialResult, latestKey);
 
   // The header podium: race-weekend's recap when it's this season's (it
   // arrives first, with the page's first fetch), otherwise built from the
@@ -348,7 +349,15 @@ export default function App() {
           </section>
 
           <section id="season-standings" className="page-section" data-band="b">
-            <Standings season={season} seasonLoading={races.loading} />
+            <Standings
+              season={season}
+              seasonLoading={races.loading}
+              seasonOver={
+                season === null
+                  ? null
+                  : isSeasonOver(season, raceWeekend.data?.race_weekend ?? null)
+              }
+            />
           </section>
 
           <section id="next-race" className="page-section" data-band="a">
@@ -418,15 +427,10 @@ export default function App() {
               >
                 Jolpica F1
               </a>
-              , fetched weekly into Neon Postgres · built by{" "}
-              <a
-                href="https://github.com/Nem702"
-                target="_blank"
-                rel="noreferrer"
-              >
-                Nem702
-              </a>{" "}
-              · a skill-building project, not a finished product.
+              , with lap data fetched twice a week · a hobby project by{" "}
+              <a href={MAKER.url} target="_blank" rel="noreferrer">
+                {MAKER.name}
+              </a>
             </p>
             <p className="footer__credit footer__credit--attribution">
               {HERO_CIRCUITS_ATTRIBUTION}

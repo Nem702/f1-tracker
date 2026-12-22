@@ -2,6 +2,7 @@ import type { QualifyingRow } from "../api/types";
 import { ChartCard } from "./ChartCard";
 import { DataTable, type TableSpec } from "./DataTable";
 import { TeamDot } from "./TeamDot";
+import { teamLabel } from "../teams";
 
 interface Props {
   rows: QualifyingRow[];
@@ -30,7 +31,12 @@ export function QualifyingResult({ rows, loading, error }: Props) {
          whose absence hurts least — every driver has a Q1 time and the top
          ten a Q3, so no row goes time-less (dropping Q1 instead would leave
          P16-20 showing only dashes). */
-      { key: "constructor_name", label: "Team", hideOnPhone: true },
+      {
+        key: "constructor_name",
+        label: "Team",
+        hideOnPhone: true,
+        render: (row) => teamLabel(row.constructor_name as string | null),
+      },
       { key: "q1", label: "Q1", align: "right" },
       { key: "q2", label: "Q2", align: "right", hideOnPhone: true },
       { key: "q3", label: "Q3", align: "right" },

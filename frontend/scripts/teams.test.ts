@@ -32,6 +32,7 @@ import {
   raceEntrants,
   teamCode,
   teamDisplayName,
+  teamLabel,
   teamSlugFromName,
 } from "../src/teams.ts";
 import type { TeamRoster, TeamSlug } from "../src/teams.ts";
@@ -262,6 +263,19 @@ test("earlier names are shown with their own name and code", () => {
   assert.deepEqual(shown("Racing Bulls"), ["Racing Bulls", "BUL"]);
   assert.deepEqual(shown("RB F1 Team"), ["Racing Bulls", "BUL"]);
   assert.deepEqual(shown("Haas F1 Team"), ["Haas", "HAA"]);
+});
+
+test("both sources give a team the same label", () => {
+  for (const slug of TEAM_ORDER) {
+    const { openf1, jolpica } = VOCABULARIES[slug];
+    assert.equal(teamLabel(jolpica), teamLabel(openf1), slug);
+  }
+  assert.equal(teamLabel("RB F1 Team"), "Racing Bulls");
+});
+
+test("an unknown team keeps its own name, a missing one stays missing", () => {
+  assert.equal(teamLabel("Toro Rosso"), "Toro Rosso");
+  assert.equal(teamLabel(null), null);
 });
 
 const driver = (driver_number: number, name_acronym: string, team_name: string): Driver => ({

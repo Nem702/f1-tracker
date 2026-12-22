@@ -2,6 +2,7 @@ import type { CSSProperties } from "react";
 import { MotionConfig, motion } from "framer-motion";
 import { useMode, useTheme } from "../../hooks/useTheme";
 import { cssVars } from "../../theme";
+import { MAKER } from "../../maker";
 import { entrance, staggerContainer, staggerItem } from "../../motion";
 import { AuroraBackground } from "../../components/AuroraBackground";
 import { Navbar } from "../../components/Navbar";
@@ -55,11 +56,10 @@ export function CarPage() {
               </a>
             </nav>
             <p className="footer__credit">
-              Built by{" "}
-              <a href="https://github.com/Nem702" target="_blank" rel="noreferrer">
-                Nem702
-              </a>{" "}
-              · a skill-building project, not a finished product.
+              A hobby project by{" "}
+              <a href={MAKER.url} target="_blank" rel="noreferrer">
+                {MAKER.name}
+              </a>
             </p>
           </footer>
         </main>

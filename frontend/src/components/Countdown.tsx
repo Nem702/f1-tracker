@@ -120,7 +120,7 @@ export function Countdown({ session, onReached }: Props) {
         <CountdownUnit value={parts.seconds} label="Sec" />
       </div>
 
-      <p className="countdown__local">{fmtLocalStart(session.date_start)} local time</p>
+      <p className="countdown__local">{fmtLocalStart(session.date_start)} your time</p>
     </motion.div>
   );
 }

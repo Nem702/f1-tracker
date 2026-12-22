@@ -63,13 +63,14 @@ export function LastRace({
   resultError,
   raceLabel,
 }: Props) {
+  const hasSprint = result?.has_sprint ?? false;
   return (
     <>
       <SectionHeading
         index={2}
         eyebrow="Last race"
         title={recap?.race_name ?? "Most recent race"}
-        description="Podium at a glance, then the full classification — qualifying and sprint included."
+        description={`Podium at a glance, then the full classification — qualifying${hasSprint ? " and sprint" : ""} included.`}
         meta={raceLabel ? <p className="section-meta">{raceLabel}</p> : undefined}
         aside={recap ? <PodiumAside recap={recap} /> : undefined}
       />
@@ -90,7 +91,7 @@ export function LastRace({
         </Reveal>
       </div>
 
-      <h3 className="subsection__heading">Qualifying &amp; Sprint</h3>
+      <h3 className="subsection__heading">Qualifying{hasSprint && " & Sprint"}</h3>
       <div className="last-race__results">
         <Reveal>
           <QualifyingResult
@@ -99,12 +100,12 @@ export function LastRace({
             error={resultError}
           />
         </Reveal>
-        {result?.has_sprint && (
+        {hasSprint && (
           <Reveal delay={0.08}>
             <OfficialResult
               title="Sprint Result"
               subtitle="Sprint classification"
-              rows={result.sprint ?? []}
+              rows={result?.sprint ?? []}
               loading={resultLoading}
               error={resultError}
               emptyText="No sprint result published yet for this race."

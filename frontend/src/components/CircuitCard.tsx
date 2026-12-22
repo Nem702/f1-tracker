@@ -1,4 +1,5 @@
 import type { CircuitInfo, LastYearWinner } from "../api/types";
+import { teamLabel } from "../teams";
 import "./CircuitCard.css";
 
 interface Props {
@@ -56,7 +57,7 @@ export function CircuitCard({ circuit, lastYearWinner }: Props) {
       {hasWinner && (
         <p className="circuit-card__last-winner">
           {lastYearWinner!.season} winner here: {lastYearWinner!.driver_name}
-          {lastYearWinner!.constructor_name ? ` (${lastYearWinner!.constructor_name})` : ""}
+          {lastYearWinner!.constructor_name ? ` (${teamLabel(lastYearWinner!.constructor_name)})` : ""}
         </p>
       )}
     </div>
