@@ -1,5 +1,6 @@
-import type { NextSession, RaceWeekend } from "../api/types";
+import type { RaceWeekend } from "../api/types";
 import { useNextSession } from "../hooks/useNextSession";
+import { offSeasonCopy } from "../lib/offSeason";
 import { SectionHeading } from "./SectionHeading";
 import { RaceWeekendSchedule } from "./RaceWeekendSchedule";
 import { CircuitCard } from "./CircuitCard";
@@ -13,44 +14,15 @@ interface Props {
   error: string | null;
 }
 
-function fmtDay(iso: string): string {
-  return new Date(iso).toLocaleDateString(undefined, { day: "numeric", month: "long", year: "numeric" });
-}
-
-/** "Next on track: pre-season testing (Day 1) at Sakhir, Bahrain, on 24 February 2027." */
-function nextOnTrack(session: NextSession): string {
-  const where = [session.location ?? session.circuit_short_name, session.country_name]
-    .filter(Boolean)
-    .join(", ");
-  // OpenF1 names pre-season testing sessions "Day 1", "Day 2", …
-  const name = session.session_name;
-  const what = !name ? "the next session" : /^Day \d/.test(name) ? `pre-season testing (${name})` : name;
-  return `Next on track: ${what}${where ? ` at ${where}` : ""}, on ${fmtDay(session.date_start)}.`;
-}
-
-/** Heading copy for the off-season, when there is no Grand Prix on the
- *  published calendar yet. */
-function offSeasonCopy(data: RaceWeekend, session: NextSession | null) {
-  const finished =
-    data.season_complete && data.standings_season !== null
-      ? `The ${data.standings_season} season is over and the ${data.standings_season + 1} calendar isn't published yet.`
-      : "There's no upcoming race on the published calendar yet.";
-  return {
-    title: data.season_complete ? "Season over" : "No race scheduled yet",
-    description: session ? `${finished} ${nextOnTrack(session)}` : finished,
-  };
-}
-
 /** #next-race section body: round progress, circuit fast facts (+ last-year
  *  winner), and the weekend session schedule for the upcoming race, from the
  *  /api/race-weekend payload App.tsx fetches. In the off-season `next_race`
- *  is null and the heading says so, naming the next on-track session from
- *  the countdown's own source (OpenF1 knows about testing before the
- *  Jolpica calendar is out). */
+ *  is null and the heading says so, naming the next on-track session and the
+ *  next race from the countdown's own source (see lib/offSeason.ts). */
 export function NextRace({ data, loading, error }: Props) {
-  const { session, onReached } = useNextSession();
+  const { session, race, onReached } = useNextSession();
   const next = data?.next_race ?? null;
-  const offSeason = data !== null && next === null ? offSeasonCopy(data, session) : null;
+  const offSeason = data !== null && next === null ? offSeasonCopy(data, session, race) : null;
 
   return (
     <>

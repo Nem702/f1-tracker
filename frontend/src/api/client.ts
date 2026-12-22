@@ -1,3 +1,4 @@
+import { oncePerKey } from "../lib/oncePerKey";
 import type {
   Driver,
   Lap,
@@ -38,7 +39,11 @@ export const api = {
     get<RaceControlRow[]>(`/api/races/${sk}/race-control`),
   nextRace: () => get<NextRaceResponse>("/api/next-race"),
   raceWeekend: () => get<RaceWeekendResponse>("/api/race-weekend"),
-  officialResult: (sk: number) =>
-    get<OfficialResultResponse>(`/api/races/${sk}/official-result`),
+  /** Asked for once per race: #last-race and #compare both need it, usually
+   *  for the same one. A result that isn't published yet is asked for again. */
+  officialResult: oncePerKey(
+    (sk) => get<OfficialResultResponse>(`/api/races/${sk}/official-result`),
+    (res) => res.official_result !== null,
+  ),
   standings: (season: number) => get<StandingsResponse>(`/api/standings?season=${season}`),
 };

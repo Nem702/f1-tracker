@@ -2,6 +2,7 @@ import type { RaceResultRow } from "../api/types";
 import { ChartCard } from "./ChartCard";
 import { DataTable, type TableSpec } from "./DataTable";
 import { TeamDot } from "./TeamDot";
+import { teamLabel } from "../teams";
 
 interface Props {
   title: string;
@@ -39,7 +40,12 @@ export function OfficialResult({ title, subtitle, rows, loading, error, emptyTex
       },
       /* Phone drops: the TeamDot beside the driver keeps team identity, and
          Grid is the lowest-value number here next to Result/Pts. */
-      { key: "constructor_name", label: "Team", hideOnPhone: true },
+      {
+        key: "constructor_name",
+        label: "Team",
+        hideOnPhone: true,
+        render: (row) => teamLabel(row.constructor_name as string | null),
+      },
       { key: "grid", label: "Grid", align: "right", hideOnPhone: true },
       {
         key: "time",

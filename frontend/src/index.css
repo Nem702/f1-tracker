@@ -1968,6 +1968,24 @@ html.boot-light body {
   }
 }
 
+/* Holds a telemetry card's place until the charts load (see ChartPlates in
+   Telemetry.tsx, which sets the heights). */
+.chart-plate {
+  height: var(--plate-h);
+}
+
+@media (max-width: 900px) {
+  .chart-plate {
+    height: var(--plate-h-tablet);
+  }
+}
+
+@media (max-width: 640px) {
+  .chart-plate {
+    height: var(--plate-h-phone);
+  }
+}
+
 /* ---------- legend ---------- */
 
 .legend {

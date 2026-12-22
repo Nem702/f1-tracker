@@ -100,10 +100,17 @@ export interface NextSession {
   location: string | null;
   country_name: string | null;
   date_start: string; // ISO 8601 with UTC offset
+  /** The date at the circuit ("2027-02-24"), which can differ from the
+   *  visitor's. Null when OpenF1 gives no UTC offset; missing from an API
+   *  older than this field. */
+  venue_date?: string | null;
 }
 
 export interface NextRaceResponse {
   next_session: NextSession | null;
+  /** The next Grand Prix, listed here months before Jolpica's calendar has
+   *  it. Missing from an API older than this field. */
+  next_race?: NextSession | null;
   fetched_at: string;
 }
 

@@ -1,8 +1,8 @@
 """
 Read-only JSON API over the f1-tracker Postgres database, for the Part 6
-frontend. Serves what the fetch pipeline has already persisted — it never
-calls OpenF1 itself, so it's immune to rate limits and the live-session
-lockout. Every public endpoint is a SELECT. The writes are admin-only: the
+frontend. Race telemetry is served from what the fetch pipeline has already
+persisted, never from OpenF1 directly, so it's immune to rate limits and the
+live-session lockout. Every public endpoint is a SELECT. The writes are admin-only: the
 fetch trigger starts a GitHub Actions run, and the circuit-facts save
 (PUT /api/admin/circuit-facts/{circuit_id}) is the one route that writes to
 the database, through its own role that can touch only that table.
@@ -49,7 +49,7 @@ from backend.shared.db import get_admin_connection, get_readonly_connection
 from backend.shared.logger import logger
 from backend.shared.jolpica_lookup import find_jolpica_round
 from backend.shared.jolpica_results import get_official_result
-from backend.shared.next_race import get_next_session
+from backend.shared.next_race import find_next_race, get_upcoming_sessions, venue_date
 from backend.shared.race_weekend import get_race_weekend, get_standings
 
 app = FastAPI(title="f1-tracker API", version="0.1.0")
@@ -283,15 +283,18 @@ def _next_race_payload(next_dt, session):
         "location": session.get("location"),
         "country_name": session.get("country_name"),
         "date_start": next_dt.isoformat(),
+        "venue_date": venue_date(next_dt, session),
     }
 
 
 @app.get("/api/next-race")
 def next_race():
     """Live OpenF1 lookup, cached for _NEXT_RACE_TTL_SECONDS — see module
-    docstring. Any OpenF1 failure (including the free-tier 401 lockout while
-    a session is live) falls back to the last good cache, or to
-    {"next_session": null} if nothing has ever been cached. Never a 5xx."""
+    docstring. `next_session` is whatever is on track next, testing included;
+    `next_race` is the next Grand Prix, which OpenF1 lists months before
+    Jolpica does. Any OpenF1 failure (including the free-tier 401 lockout
+    while a session is live) falls back to the last good cache, or to null
+    for both if nothing has ever been cached. Never a 5xx."""
     now = time.monotonic()
     cached = _next_race_cache["payload"]
     cache_age = now - _next_race_cache["fetched_at"]
@@ -308,17 +311,19 @@ def next_race():
         return cached
 
     try:
-        result = get_next_session()
+        upcoming = get_upcoming_sessions()
     except Exception:
         logger.exception("GET /api/next-race - OpenF1 fetch failed")
         if cached is not None and _usable_fallback(cached):
             logger.warning("GET /api/next-race - serving stale cache after fetch error")
             return cached
         logger.warning("GET /api/next-race - no usable cache, returning null")
-        return {"next_session": None, "fetched_at": _utc_now_iso()}
+        return {"next_session": None, "next_race": None, "fetched_at": _utc_now_iso()}
 
+    race = find_next_race(upcoming)
     payload = {
-        "next_session": _next_race_payload(*result) if result else None,
+        "next_session": _next_race_payload(*upcoming[0]) if upcoming else None,
+        "next_race": _next_race_payload(*race) if race else None,
         "fetched_at": _utc_now_iso(),
     }
     _next_race_cache["payload"] = payload

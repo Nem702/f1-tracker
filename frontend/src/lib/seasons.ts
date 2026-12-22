@@ -2,7 +2,7 @@
 // how it rides in the URL, and the Last race recap for a season that isn't
 // the newest. DOM-free like selectableRaces.ts, so node --test reaches it.
 
-import type { OfficialResult, PreviousRaceRecap, Race } from "../api/types";
+import type { OfficialResult, PreviousRaceRecap, Race, RaceWeekend } from "../api/types";
 
 /** Seasons with at least one selectable race, newest first. Derived from the
  *  one /api/races fetch (every season) rather than /api/seasons, so the
@@ -22,6 +22,17 @@ export function seasonsFromRaces(races: Race[]): number[] {
 export function resolveSeason(requested: number | null, seasons: number[]): number | null {
   if (requested !== null && seasons.includes(requested)) return requested;
   return seasons[0] ?? null;
+}
+
+/** Whether a season has no races left, so its standings are final. Null while
+ *  the race-weekend payload that says so is missing. */
+export function isSeasonOver(
+  season: number,
+  weekend: Pick<RaceWeekend, "standings_season" | "season_complete"> | null,
+): boolean | null {
+  if (weekend === null || weekend.standings_season === null) return null;
+  if (season !== weekend.standings_season) return season < weekend.standings_season;
+  return weekend.season_complete;
 }
 
 /** `?season=2026` → 2026. Anything else (missing, "abc", "20x6") → null. */

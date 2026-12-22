@@ -1,4 +1,5 @@
-import { Suspense, lazy, useEffect, useState } from "react";
+import { Suspense, lazy, useEffect, useRef, useState, type CSSProperties } from "react";
+import { useInView } from "framer-motion";
 import type { ApiState } from "../hooks/useApi";
 import type { Lap, PitStop, PositionRow, Race, RaceControlRow, Stint, WeatherRow } from "../api/types";
 import type { DriverPair, TeamRoster, TeamSlug } from "../teams";
@@ -10,11 +11,14 @@ import { SeasonSelector } from "./SeasonSelector";
 import { TeamSwitcher } from "./TeamSwitcher";
 import { StatTiles } from "./StatTiles";
 import { Reveal } from "./Reveal";
+import { Skeleton } from "./Skeleton";
 import { HeroCircuit } from "./HeroCircuit";
 import { circuitForRace } from "../lib/heroCircuit";
+import { normalizeHash } from "../viewState";
 
 // Recharts is only ever needed for this one section — lazy-loading keeps it
-// out of the initial bundle for everyone who never scrolls this far.
+// out of the initial bundle, and `near` below keeps these from rendering
+// (which is what starts the download) until someone gets close to them.
 const LapTimeChart = lazy(() => import("./LapTimeChart").then((m) => ({ default: m.LapTimeChart })));
 const DeltaChart = lazy(() => import("./DeltaChart").then((m) => ({ default: m.DeltaChart })));
 const TireStrategy = lazy(() => import("./TireStrategy").then((m) => ({ default: m.TireStrategy })));
@@ -24,6 +28,41 @@ const WeatherChart = lazy(() => import("./WeatherChart").then((m) => ({ default:
 const RaceControlFeed = lazy(() =>
   import("./RaceControlFeed").then((m) => ({ default: m.RaceControlFeed })),
 );
+
+/** How far below the screen the charts start loading: about a screenful, so
+ *  they're usually in place by the time someone scrolls down to them. */
+const CHARTS_NEAR = "800px 0px";
+
+/** Each card's usual height in px, in the order they're rendered: two columns
+ *  wide, in one column on a tablet, and on a phone. Only holds their place, so
+ *  the page below doesn't jump when they load; the cards still size themselves. */
+const CHART_PLATES: { wide?: boolean; heights: [desktop: number, tablet: number, phone: number] }[] = [
+  { wide: true, heights: [409, 450, 418] }, // lap times
+  { wide: true, heights: [369, 410, 418] }, // delta
+  { heights: [390, 199, 250] }, // tire strategy
+  { heights: [390, 349, 370] }, // pit stops
+  { wide: true, heights: [349, 349, 342] }, // track position
+  { heights: [476, 349, 342] }, // weather
+  { heights: [476, 476, 506] }, // race control
+];
+
+function ChartPlates() {
+  return CHART_PLATES.map(({ wide, heights: [desktop, tablet, phone] }, i) => (
+    <div
+      key={i}
+      className={`chart-plate${wide ? " card--wide" : ""}`}
+      style={
+        {
+          "--plate-h": `${desktop}px`,
+          "--plate-h-tablet": `${tablet}px`,
+          "--plate-h-phone": `${phone}px`,
+        } as CSSProperties
+      }
+    >
+      <Skeleton height="100%" />
+    </div>
+  ));
+}
 
 interface Props {
   seasons: number[];
@@ -116,6 +155,14 @@ export function Telemetry({
   }, [laps, pit, raceControl, deltaRows, pair, raceLabel, selected]);
   const summaryStale = laps.loading || pit.loading || raceControl.loading;
 
+  const chartsRef = useRef<HTMLElement>(null);
+  const scrolledNear = useInView(chartsRef, { once: true, margin: CHARTS_NEAR });
+  // A link to #about ends up right below the charts, so they load straight
+  // away: App.tsx jumps there once the page's height has settled, and charts
+  // arriving after the jump would move it.
+  const [opensBelow] = useState(() => normalizeHash(window.location.hash) === "about");
+  const near = scrolledNear || opensBelow;
+
   return (
     <>
       <SectionHeading
@@ -193,47 +240,51 @@ export function Telemetry({
 
       <StatTiles summary={snap?.summary ?? null} loading={summaryStale} />
 
-      <Suspense fallback={null}>
-        <main className="grid">
-          <Reveal wide>
-            <LapTimeChart
-              laps={laps.data ?? []}
-              pit={pit.data ?? []}
-              raceControl={raceControl.data ?? []}
-              pair={pair}
-              loading={laps.loading}
-              error={laps.error}
-            />
-          </Reveal>
-          <Reveal wide>
-            <DeltaChart rows={deltaRows} pair={pair} loading={laps.loading} error={laps.error} />
-          </Reveal>
-          <Reveal>
-            <TireStrategy stints={stints.data ?? []} pair={pair} loading={stints.loading} error={stints.error} />
-          </Reveal>
-          <Reveal delay={0.08}>
-            <PitStopChart pit={pit.data ?? []} pair={pair} loading={pit.loading} error={pit.error} />
-          </Reveal>
-          <Reveal wide>
-            <PositionChart
-              positions={positions.data ?? []}
-              pair={pair}
-              loading={positions.loading}
-              error={positions.error}
-            />
-          </Reveal>
-          <Reveal>
-            <WeatherChart weather={weather.data ?? []} loading={weather.loading} error={weather.error} />
-          </Reveal>
-          <Reveal delay={0.08}>
-            <RaceControlFeed
-              raceControl={raceControl.data ?? []}
-              loading={raceControl.loading}
-              error={raceControl.error}
-            />
-          </Reveal>
-        </main>
-      </Suspense>
+      <main className="grid" ref={chartsRef}>
+        {near ? (
+          <Suspense fallback={<ChartPlates />}>
+            <Reveal wide>
+              <LapTimeChart
+                laps={laps.data ?? []}
+                pit={pit.data ?? []}
+                raceControl={raceControl.data ?? []}
+                pair={pair}
+                loading={laps.loading}
+                error={laps.error}
+              />
+            </Reveal>
+            <Reveal wide>
+              <DeltaChart rows={deltaRows} pair={pair} loading={laps.loading} error={laps.error} />
+            </Reveal>
+            <Reveal>
+              <TireStrategy stints={stints.data ?? []} pair={pair} loading={stints.loading} error={stints.error} />
+            </Reveal>
+            <Reveal delay={0.08}>
+              <PitStopChart pit={pit.data ?? []} pair={pair} loading={pit.loading} error={pit.error} />
+            </Reveal>
+            <Reveal wide>
+              <PositionChart
+                positions={positions.data ?? []}
+                pair={pair}
+                loading={positions.loading}
+                error={positions.error}
+              />
+            </Reveal>
+            <Reveal>
+              <WeatherChart weather={weather.data ?? []} loading={weather.loading} error={weather.error} />
+            </Reveal>
+            <Reveal delay={0.08}>
+              <RaceControlFeed
+                raceControl={raceControl.data ?? []}
+                loading={raceControl.loading}
+                error={raceControl.error}
+              />
+            </Reveal>
+          </Suspense>
+        ) : (
+          <ChartPlates />
+        )}
+      </main>
     </>
   );
 }

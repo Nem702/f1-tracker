@@ -7,7 +7,7 @@ import { TeamMark } from "./TeamMark";
 import { ChartCard } from "./ChartCard";
 import { DataTable, type TableSpec } from "./DataTable";
 import { Reveal } from "./Reveal";
-import { teamCode, teamSlugFromName } from "../teams";
+import { teamCode, teamLabel, teamSlugFromName } from "../teams";
 
 /** Leader gets null (renders as the em dash); everyone else their points
  *  deficit, minus-signed. Rows arrive position-sorted from the backend. */
@@ -34,9 +34,19 @@ interface Props {
   season: number | null;
   /** True while the races list (which decides the season) is in flight. */
   seasonLoading: boolean;
+  /** Whether the shown season has no races left; null when that isn't known. */
+  seasonOver: boolean | null;
 }
 
-export function Standings({ season, seasonLoading }: Props) {
+/** The section's lead: only a season still running has running totals. */
+function leadFor(seasonOver: boolean | null): string {
+  if (seasonOver === null) return "Points for every driver and team.";
+  return seasonOver
+    ? "Final points for every driver and team."
+    : "Running totals, updated after every completed weekend.";
+}
+
+export function Standings({ season, seasonLoading, seasonOver }: Props) {
   // Keyed by the season picker's season; idle (null) until the races list
   // has said which seasons exist. While a new season loads, the previous
   // tables hold (useApi keeps data), dimmed by ChartCard's loading state.
@@ -60,7 +70,12 @@ export function Standings({ season, seasonLoading }: Props) {
         ),
       },
       /* Phone drop: the TeamDot beside the driver keeps team identity. */
-      { key: "team_name", label: "Team", hideOnPhone: true },
+      {
+        key: "team_name",
+        label: "Team",
+        hideOnPhone: true,
+        render: (row) => teamLabel(row.team_name as string | null),
+      },
       { key: "points", label: "Points", align: "right" },
       { key: "gap", label: "Gap", align: "right", render: gapCell },
     ],
@@ -79,7 +94,7 @@ export function Standings({ season, seasonLoading }: Props) {
           return (
             <>
               {slug ? <TeamMark slug={slug} code={teamCode(slug, name)} /> : <TeamDot teamName={name} />}
-              {String(name ?? "—")}
+              {teamLabel(name) ?? "—"}
             </>
           );
         },
@@ -96,7 +111,7 @@ export function Standings({ season, seasonLoading }: Props) {
         index={3}
         eyebrow="Standings"
         title={data ? `${data.season} Championship` : "Championship standings"}
-        description="Running totals, updated after every completed weekend."
+        description={leadFor(seasonOver)}
         aside={
           data &&
           data.driver_standings.length > 0 &&
@@ -114,7 +129,7 @@ export function Standings({ season, seasonLoading }: Props) {
                 <span className="leaders-aside__kind">Teams</span>
                 <span className="leaders-aside__name">
                   <TeamDot teamName={data.constructor_standings[0].team_name} />
-                  {data.constructor_standings[0].team_name}
+                  {teamLabel(data.constructor_standings[0].team_name)}
                 </span>
                 <span className="leaders-aside__points">
                   {data.constructor_standings[0].points}

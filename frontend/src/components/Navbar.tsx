@@ -38,16 +38,36 @@ const navItems: { id: NavId; label: string; icon: (props: { active: boolean }) =
 const hrefFor = (id: NavId, onHome: boolean) =>
   id === "car" ? "/car" : onHome ? `#${id}` : `/#${id}`;
 
+/** How long a nav click keeps aiming at its section, in ms. */
+const AIM_MS = 3000;
+
 /** Smooth-scrolls to a section (respecting reduced-motion) and records the
  *  jump as a real history entry — unlike useScrollSpy's continuous
  *  replaceState-only sync, an explicit nav click is a deliberate
- *  navigation and should be back-button-able. */
+ *  navigation and should be back-button-able.
+ *
+ *  The charts load as the scroll passes them (Telemetry.tsx) and can change
+ *  the page's height on the way, so for a few seconds each change aims at the
+ *  section again. Any input from the visitor ends that: from then on the
+ *  scroll position is theirs. */
 function scrollToSection(id: string) {
   const el = document.getElementById(id);
   if (!el) return;
   const reducedMotion = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
-  el.scrollIntoView({ behavior: reducedMotion ? "auto" : "smooth", block: "start" });
+  const aim = () => el.scrollIntoView({ behavior: reducedMotion ? "auto" : "smooth", block: "start" });
+  aim();
   history.pushState(null, "", `#${id}`);
+
+  const observer = new ResizeObserver(aim);
+  observer.observe(document.body);
+  const inputs = ["wheel", "touchstart", "pointerdown", "keydown"] as const;
+  const stop = () => {
+    observer.disconnect();
+    window.clearTimeout(timeout);
+    for (const type of inputs) window.removeEventListener(type, stop);
+  };
+  const timeout = window.setTimeout(stop, AIM_MS);
+  for (const type of inputs) window.addEventListener(type, stop, { passive: true });
 }
 
 function OverviewIcon() {

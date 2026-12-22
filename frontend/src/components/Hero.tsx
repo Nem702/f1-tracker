@@ -2,6 +2,7 @@ import { motion } from "framer-motion";
 import type { RaceResultRow, RaceWeekend } from "../api/types";
 import { TeamDot } from "./TeamDot";
 import { Skeleton } from "./Skeleton";
+import { teamLabel } from "../teams";
 import { entrance, homeCascade, staggerContainer, stagger } from "../motion";
 
 interface Props {
@@ -19,7 +20,7 @@ function Podium({ rows }: { rows: RaceResultRow[] }) {
             <TeamDot teamName={row.constructor_name} />
             {row.driver_name}
           </span>
-          <span className="hero-result__team">{row.constructor_name}</span>
+          <span className="hero-result__team">{teamLabel(row.constructor_name)}</span>
         </li>
       ))}
     </ol>
@@ -44,7 +45,7 @@ function HeadlineResult({ data }: { data: RaceWeekend }) {
             {champion.driver_name}
           </p>
           <p className="hero-result__meta">
-            {champion.team_name} · {champion.points} points
+            {teamLabel(champion.team_name)} · {champion.points} points
           </p>
         </div>
       )}

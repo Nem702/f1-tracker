@@ -1,13 +1,13 @@
 """
 next_race.py
 
-Finds the soonest upcoming F1 session from OpenF1. Runnable as a CLI
+Finds the upcoming F1 sessions from OpenF1, soonest first. Runnable as a CLI
 (`py -m backend.shared.next_race` from the repo root, prints a countdown
-to stdout) and importable — `get_next_session()` has no side effects at
+to stdout) and importable — `get_upcoming_sessions()` has no side effects at
 import time or on call, so the API's `/api/next-race` endpoint calls it
 directly.
 """
-from datetime import datetime, timezone
+from datetime import datetime, timedelta, timezone
 from backend.shared.openf1_client import request_with_retry
 from backend.shared.logger import logger
 
@@ -21,7 +21,9 @@ SESSION_ORDER = [
 ]
 
 
-def get_next_session():
+def get_upcoming_sessions():
+    """Every session that hasn't started, as (start, session) pairs, soonest
+    first. OpenF1 keeps cancelled sessions in its answer; they're left out."""
     now = datetime.now(timezone.utc)
     now_str = now.strftime("%Y-%m-%dT%H:%M:%S")
 
@@ -32,11 +34,12 @@ def get_next_session():
 
     if not sessions:
         logger.warning("No upcoming sessions found")
-        return None
+        return []
 
-    # Parse and sort by date_start ascending, take the soonest
     parsed = []
     for s in sessions:
+        if s.get("is_cancelled"):
+            continue
         try:
             dt = datetime.fromisoformat(s["date_start"])
             # Make timezone-aware if it isn't (OpenF1 usually includes +00:00)
@@ -46,12 +49,29 @@ def get_next_session():
         except (TypeError, ValueError):
             continue
 
-    if not parsed:
-        return None
-
     parsed.sort(key=lambda x: x[0])
-    next_dt, next_session = parsed[0]
-    return next_dt, next_session
+    return parsed
+
+
+def find_next_race(upcoming):
+    """The first Grand Prix in get_upcoming_sessions()'s answer, or None.
+    Matched on the name: OpenF1 gives a Sprint the session_type "Race" too."""
+    return next((pair for pair in upcoming if pair[1].get("session_name") == "Race"), None)
+
+
+def venue_date(start, session):
+    """The calendar date at the circuit when the session starts, as
+    "2027-02-24", or None without a usable gmt_offset ("03:00:00",
+    "-05:00:00"). A visitor's own date can be a day off: 04:00 UTC in Bahrain
+    is still the evening before in the US."""
+    try:
+        offset = session["gmt_offset"]
+        hours, minutes, seconds = (int(part) for part in offset.lstrip("+-").split(":"))
+    except (AttributeError, KeyError, TypeError, ValueError):
+        return None
+    shift = timedelta(hours=hours, minutes=minutes, seconds=seconds)
+    local = start.astimezone(timezone.utc) + (-shift if offset.startswith("-") else shift)
+    return local.date().isoformat()
 
 
 def format_countdown(delta_seconds):
@@ -70,12 +90,12 @@ def format_countdown(delta_seconds):
 
 
 def main():
-    result = get_next_session()
-    if not result:
+    upcoming = get_upcoming_sessions()
+    if not upcoming:
         print("No upcoming sessions found.")
         return
 
-    next_dt, session = result
+    next_dt, session = upcoming[0]
     now = datetime.now(timezone.utc)
     delta = (next_dt - now).total_seconds()
 

@@ -1,12 +1,13 @@
 import { motion } from "framer-motion";
 import { entrance, staggerContainer, staggerItem } from "../motion";
+import { MAKER } from "../maker";
 import { TEAM_NAMES, TEAM_ORDER } from "../teams";
 import { TeamMark } from "./TeamMark";
 
 const steps = [
   {
     title: "Fetch",
-    body: "A Python pipeline pulls lap-by-lap timing from the OpenF1 API on a weekly GitHub Actions schedule, with request pacing and retry/backoff built in.",
+    body: "A Python pipeline pulls lap-by-lap timing from the OpenF1 API twice a week on a GitHub Actions schedule, with request pacing and retry/backoff built in.",
   },
   {
     title: "Store",
@@ -14,7 +15,7 @@ const steps = [
   },
   {
     title: "Serve",
-    body: "A small read-only FastAPI layer serves what the pipeline stored. It never calls OpenF1 itself, so it's immune to rate limits.",
+    body: "A small read-only FastAPI layer serves what the pipeline stored. It asks OpenF1 live only for the countdown and the next race, and Jolpica for standings and official results.",
   },
   {
     title: "Visualize",
@@ -34,14 +35,14 @@ export function About() {
         <p className="section__eyebrow">About</p>
         <h2 className="section__title">Real data, end to end.</h2>
         <p className="about__body">
-          F1 Tracker is a personal skill-building project that follows the
+          F1 Tracker is a hobby project by {MAKER.name} that follows the
           full grid — all {TEAM_ORDER.length} constructors — across the
           season. Pick a team to compare its driver pair, or put any two of
           the {TEAM_ORDER.length * 2} tracked drivers head-to-head. Real
           timing data from the OpenF1 API lands in a Postgres database, a
           small API serves it, and this page draws it. No mock data anywhere
-          in the stack: every lap, pit stop, and weather reading below
-          happened on track.
+          in the stack: every lap, pit stop, and weather reading on this
+          page happened on track.
         </p>
       </motion.div>
 

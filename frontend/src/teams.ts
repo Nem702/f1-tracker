@@ -137,6 +137,13 @@ export function teamDisplayName(slug: TeamSlug, teamName: string | null): string
   return teamEra(teamName)?.name ?? TEAM_NAMES[slug];
 }
 
+/** teamDisplayName straight from an API name, for text: "RB F1 Team" →
+ *  "Racing Bulls". A team the site doesn't know keeps the name it came with. */
+export function teamLabel(teamName: string | null): string | null {
+  const slug = teamSlugFromName(teamName);
+  return slug ? teamDisplayName(slug, teamName) : teamName;
+}
+
 /** The mark's three-letter code under this team_name/constructor_name. */
 export function teamCode(slug: TeamSlug, teamName: string | null): string {
   return teamEra(teamName)?.code ?? TEAM_CODES[slug];
